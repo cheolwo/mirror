@@ -1,20 +1,23 @@
 #!/bin/bash
-# 홍달 지사 웹 — 네이버 클라우드 서버를 처음 만들 때 넣는 「Init Script」(Ubuntu 24.04, Micro).
-# 하는 일: 스왑 2GB → .NET SDK(global.json 기준) → 공개 저장소에서 Hongdal.Branch만 받아 빌드 → systemd로 늘 켜기 → Caddy로 https.
-# 처음엔 소개만 연다(Branch__PublicOnly=true): 가입 · 로그인 · 관리 화면은 닫혀 있다.
-# 주소: DOMAIN을 비워 두면 「공인IP.sslip.io」로 https를 받는다(주소를 산 뒤 DOMAIN만 바꾸고 다시 돌리면 됨).
-# 기록: /var/log/hongdal-init.log
+# Hongdal branch web - Naver Cloud "Init Script" (Ubuntu 24.04, Micro). ASCII only (console requirement).
+# Steps: swap 2GB -> .NET SDK (global.json) -> sparse clone Hongdal.Branch from the public repo -> publish -> systemd -> Caddy https.
+# Opens the public intro page only (Branch__PublicOnly=true): join / login / admin pages stay closed.
+# Hosts: hongdal.kr (+www) and <public-ip>.sslip.io. hongdal.kr gets https once its A record points here.
+# Log: /var/log/hongdal-init.log
 set -euo pipefail
 exec > /var/log/hongdal-init.log 2>&1
-DOMAIN="${DOMAIN:-}"
+DOMAIN="${DOMAIN:-hongdal.kr}"
 REPO="https://github.com/cheolwo/mirror.git"
 BRANCH="dev/mirror-integration"
 export DEBIAN_FRONTEND=noninteractive HOME=/root DOTNET_CLI_TELEMETRY_OPTOUT=1
 
-# 1) 메모리 1GB라 빌드용 스왑
+# 0) wait for internet (max 10 min)
+for i in $(seq 1 60); do curl -s -m 5 -o /dev/null https://api.ipify.org && break; sleep 10; done
+
+# 1) swap for the build (1GB RAM)
 if [ ! -f /swapfile ]; then fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi
 
-# 2) 기본 도구 · Caddy
+# 2) tools + Caddy
 apt-get update -y
 apt-get install -y git curl ca-certificates gnupg debian-keyring debian-archive-keyring apt-transport-https sqlite3 openssl
 if ! command -v caddy >/dev/null; then
@@ -23,14 +26,14 @@ if ! command -v caddy >/dev/null; then
   apt-get update -y && apt-get install -y caddy
 fi
 
-# 3) 소스(필요한 폴더만)
+# 3) source (only Hongdal.Branch + root files)
 mkdir -p /srv/hongdal && cd /srv/hongdal
 if [ ! -d src/.git ]; then
   git clone --depth 1 --filter=blob:none --sparse -b "$BRANCH" "$REPO" src
 fi
 cd src && git sparse-checkout set Hongdal.Branch && git pull --depth 1 origin "$BRANCH" || true
 
-# 4) .NET SDK(global.json의 버전) → 빌드
+# 4) .NET SDK (version from global.json) -> publish
 if [ ! -x /opt/dotnet/dotnet ]; then
   curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
   bash /tmp/dotnet-install.sh --jsonfile /srv/hongdal/src/global.json --install-dir /opt/dotnet
@@ -40,7 +43,7 @@ dotnet publish Hongdal.Branch/Branch.Web -c Release -o /srv/hongdal/app.new
 rm -rf /srv/hongdal/app.old; [ -d /srv/hongdal/app ] && mv /srv/hongdal/app /srv/hongdal/app.old || true
 mv /srv/hongdal/app.new /srv/hongdal/app
 
-# 5) 사용자 · 폴더 · 비밀 값
+# 5) user, folders, secrets (data key is generated here, never leaves the server)
 id hongdal >/dev/null 2>&1 || useradd --system --home /srv/hongdal --shell /usr/sbin/nologin hongdal
 mkdir -p /srv/hongdal/data /srv/hongdal/app/App_Data /etc/hongdal
 if [ ! -f /etc/hongdal/secrets.env ]; then
@@ -54,10 +57,8 @@ Branch__LinksFile=/etc/hongdal/real-links.txt
 ENV
   chmod 600 /etc/hongdal/secrets.env
 fi
-# 놀러오는 방 주소(줄마다 지사번호|KakaoChat 또는 Discord|제목|순서|주소) — 이 파일은 저장소에 두지 않고 서버에서만
-[ -f /etc/hongdal/real-links.txt ] || cat > /etc/hongdal/real-links.txt <<'LINKS'
-#LINKS_PLACEHOLDER
-LINKS
+# hangout room links (branch|KakaoChat or Discord|title|order|url), base64 because titles are Korean; kept out of the repo
+[ -f /etc/hongdal/real-links.txt ] || echo 'LINKS_BASE64' | base64 -d > /etc/hongdal/real-links.txt
 chown -R hongdal:hongdal /srv/hongdal
 chmod 644 /etc/hongdal/real-links.txt
 
@@ -77,13 +78,15 @@ WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload && systemctl enable hongdal && systemctl restart hongdal
 
-# 6) https
-if [ -z "$DOMAIN" ]; then IP=$(curl -s https://api.ipify.org); DOMAIN="${IP}.sslip.io"; fi
+# 6) https - the sslip.io name works right away; Caddy keeps retrying names whose DNS is not ready yet
+IP=$(curl -s https://api.ipify.org)
+HOSTS="${IP}.sslip.io"
+[ -n "$DOMAIN" ] && HOSTS="$DOMAIN, www.$DOMAIN, $HOSTS"
 cat > /etc/caddy/Caddyfile <<CADDY
-$DOMAIN {
+$HOSTS {
     encode gzip
     reverse_proxy 127.0.0.1:5000
 }
 CADDY
 systemctl restart caddy
-echo "DONE https://$DOMAIN" | tee /srv/hongdal/OPENED.txt
+echo "DONE $HOSTS" | tee /srv/hongdal/OPENED.txt

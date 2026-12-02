@@ -10,7 +10,9 @@
 사용자 결정: 영상 → 놀러오는 방 → 지사를 하나씩. 그래서 **먼저 소개 페이지만** 연다(가입 · 로그인 · 관리 화면은 닫힘, 기사님 개인정보 안 받음).
 - 켜는 값: `Branch__PublicOnly=true`. 빈 DB면 `PublicSeed`가 지사 이름과 놀러오는 방 링크(`Branch__LinksFile`)만 넣는다(계정 없음).
 - 서버 만들기: 네이버 클라우드 콘솔 → Server 생성(Ubuntu 24.04 · Micro · 공인 IP 새로 할당 · ACG에 80 · 443 · 22 허용) → **Init Script**에 `artifacts/local/hongdal-branch-web/서버/ncloud-init-붙여넣기용.sh`(저장소용 `deploy/ncloud-init.sh`에 링크를 채운 것)를 넣는다.
-- 주소를 아직 안 샀으면 `공인IP.sslip.io`로 https가 열린다. 주소를 사면 서버에서 `DOMAIN=hongdal.kr bash ncloud-init.sh`로 다시 돌린다.
+- 콘솔 Init Script는 영문(ASCII)만 받는다 → 놀러오는 방 링크는 base64로 넣는다(`LINKS_BASE64` 자리).
+- 열리는 주소: `hongdal.kr` · `www.hongdal.kr` · `공인IP.sslip.io`. 주소를 사서 A 레코드(@ · www)를 서버 공인 IP로 걸면 Caddy가 알아서 https를 붙인다.
+- 2026-12-02 실제로 만든 것: VPC `hongdal-vpc`(10.0.0.0/16) · Subnet `hongdal-public`(10.0.1.0/24, Public) · Init Script `hongdal-branch-init` · 서버 `hongdal-web`(Micro, 반납 보호) · 공인 IP 211.233.213.16 · 인증키 `hongdal-key` · ACG 기본에 80 · 443 열고 3389 닫음. 이 계정은 Micro 무료 기간이 끝나 월 약 14,882원(부가세 별도).
 - 확인: 서버에서 `cat /srv/hongdal/OPENED.txt`, 기록은 `/var/log/hongdal-init.log`.
 - 가입을 열 때: 1번 열쇠를 서버의 `/etc/hongdal/secrets.env`에서 꺼내 두 곳에 보관 → 마이그레이션 · 처리방침 빈칸 · 대표 계정 → `Branch__PublicOnly=false`.
 
