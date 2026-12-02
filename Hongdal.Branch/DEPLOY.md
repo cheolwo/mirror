@@ -16,7 +16,8 @@
 - 확인: 서버에서 `cat /srv/hongdal/OPENED.txt`, 기록은 `/var/log/hongdal-init.log`.
 - 놀러오는 방(12-02 밤 결정): 홈페이지에는 **통합방 하나씩만**(카톡 「홍달 · 배민 기사님 놀러오는 방」 1 · 디스코드 서버 1). 동네별 카톡방은 그대로 두되 홈페이지에서는 뺐다. 링크 파일이 있으면 켤 때마다 `PublicSeed`가 카톡 · 디스코드 링크를 파일에 맞춘다.
 - 서버 고치기(`deploy/update.sh`): 처음 한 번만 서버에 root로 들어가 `curl -fsSL https://raw.githubusercontent.com/cheolwo/mirror/dev/mirror-integration/Hongdal.Branch/deploy/update.sh | bash -s -- <링크 base64>`. 링크 파일을 바꾸고, 새로 빌드해 성공할 때만 바꿔 끼우고, **10분마다 가지가 바뀌었으면 스스로 다시 빌드하는 타이머**를 깐다 → 그 뒤로는 푸시만 하면 사이트가 바뀐다(기록 `/var/log/hongdal-update.log`). 링크만 바꿀 때는 같은 명령을 다시 돌린다.
-- 가입을 열 때: 1번 열쇠를 서버의 `/etc/hongdal/secrets.env`에서 꺼내 두 곳에 보관 → 마이그레이션 · 처리방침 빈칸 · 대표 계정 → `Branch__PublicOnly=false`.
+- 시험 화면으로 전체 열기(12-02 밤 결정): `appsettings.Production.json`의 `Branch:Demo=true`. 진짜 `branch.db` 옆 `demo/branch-demo.db`를 켤 때마다 새로 만들고(DevSeed 꾸민 자료), 들어가기 화면에 대표 · 지사장 · 기사 시험 계정 버튼, 가입 신청 닫힘, 디스코드 보내기 끔, 업로드는 `demo/uploads`(켤 때 비움), 매일 새벽 4시에 앱을 끄고 systemd가 다시 켜며 처음으로. `PublicOnly`보다 앞선다.
+- 가입을 열 때: `Branch:Demo`를 false로, 그리고 1번 열쇠를 서버의 `/etc/hongdal/secrets.env`에서 꺼내 두 곳에 보관 → 마이그레이션 · 처리방침 빈칸 · 대표 계정 → `Branch__PublicOnly=false`.
 
 ## 1. 개인정보 열쇠 만들기 · 보관 (가장 중요)
 계좌번호 · 실명 · 전화 · 외국인등록번호는 이 열쇠로 잠가서 저장한다.
