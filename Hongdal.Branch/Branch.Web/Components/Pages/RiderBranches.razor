@@ -1,0 +1,76 @@
+@page "/rider/branches"
+@attribute [Authorize(Roles = "Rider")]
+@inject BranchServices S
+<PageTitle>홍달 · 지사</PageTitle>
+<h1>○ 홍달 지사 <small class="sub">이번 주 여기서 타고 싶다 → 신청</small></h1>
+<p class="sub">옮기기는 <strong>화요일이 지나기 전</strong>에 신청하면 <strong>다음 수요일 06:00</strong>부터예요. 다른 지사에서 타 보다가 별로면 <strong>원래 지사로 바로 복귀</strong>를 신청할 수 있어요.
+    배민 쪽 등록은 지사장이 파트너센터에서 처리해야 실제로 옮겨져요(보통 하루 안). 홍달 미션 건수는 홍달 지사 어디서 타든 이어서 셉니다.</p>
+@if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+@if (moves is not null)
+{
+    <form method="post" @formname="moves" @onsubmit="Noop"><AntiforgeryToken />
+    @if (moves.Pending is { } p)
+    {
+        <section class="card notice">
+            <h2>신청 중</h2>
+            <p>@Name(p.FromBranchId) → <strong>@Name(p.ToBranchId)</strong> · @(p.IsReturn ? "바로 복귀(지사장 처리되는 대로)" : $"{Kst.ToKst(p.EffectiveUtc):MM.dd(ddd) HH:mm}부터")</p>
+            <button class="btn small ghost" name="act" value="cancel">신청 취소</button>
+        </section>
+    }
+    else if (moves.HomeBranchId is { } home && moves.CurrentBranchId != home)
+    {
+        <section class="card notice">
+            <h2>원래 지사로 돌아가기</h2>
+            <p>지금 @Name(moves.CurrentBranchId) 지사에서 타는 중이에요.</p>
+            <button class="btn red" name="act" value="return">@(Name(home)) 지사로 바로 복귀</button>
+        </section>
+    }
+    <div class="tiles">
+        @foreach (var b in moves.Branches)
+        {
+            <div class="tile @(b.IsMine ? "mine" : "")">
+                <span class="sub">@(b.Branch.Number)호 @(b.IsHome ? "· 원래 지사" : "")</span>
+                <b>@b.Branch.Name</b>
+                <small>@(b.Branch.Status == BranchStatus.Open ? $"운영 중 · 기사님 {b.Riders}명" : "준비 중")</small>
+                @if (!string.IsNullOrWhiteSpace(b.Branch.Districts)) { <small>@b.Branch.Districts</small> }
+                @if (b.IsMine) { <span class="chip ok">지금 여기</span> }
+                else if (b.Branch.Status == BranchStatus.Open && moves.Pending is null)
+                {
+                    <button class="btn small" name="act" value="move:@b.Branch.Id">@Kst.ToKst(moves.NextMoveUtc).ToString("MM.dd(ddd)")부터 여기서 타기</button>
+                }
+            </div>
+        }
+    </div>
+    </form>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private BranchServices.MyMoves? moves;
+    private string? message;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor?.RiderId is null) return;
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            var f = Http!.Request.Form;
+            try
+            {
+                var parts = f["act"].ToString().Split(':'); var to = parts.Length > 1 && int.TryParse(parts[1], out var tt) ? tt : 0;
+                switch (parts[0])
+                {
+                    case "move" when to > 0:
+                        var r = await S.RequestMoveAsync(actor, to, false); message = $"신청했어요. {Kst.ToKst(r.EffectiveUtc):MM.dd(ddd) HH:mm}부터 옮겨져요(지사장 처리 뒤)."; break;
+                    case "return": await S.RequestMoveAsync(actor, 0, true); message = "복귀를 신청했어요. 지사장이 처리하는 대로 바로 옮겨져요."; break;
+                    case "cancel": await S.CancelMoveAsync(actor); message = "신청을 취소했어요."; break;
+                }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+        }
+        moves = await S.MyMovesAsync(actor);
+    }
+    private string Name(int? id) => moves?.Branches.FirstOrDefault(b => b.Branch.Id == id)?.Branch.Name ?? "-";
+    private Task Noop() => Task.CompletedTask;
+}

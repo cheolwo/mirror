@@ -1,0 +1,89 @@
+# 홍달 앱 서버에 올리기 · 백업 · 열쇠 보관
+
+2026-12-01 작성. 결정: **웹 앱**(기사님은 링크 → 「홈 화면에 추가」), 서버는 **네이버 클라우드 Micro**(국내 · 첫 1년 서버비 무료, 공인 IP 별도), 주소는 `.kr` 하나.
+
+## 0. 먼저 정해 둘 것
+- 주소 이름: 예) `hongdal.kr` (연 1~2만 원)
+- 네이버 클라우드 가입 시기: 「1년 무료」는 결제 정보를 넣은 달부터 셈 → 오픈(2027년 6월) 한두 달 전에 가입하면 무료 기간을 오래 씀.
+
+## 1. 개인정보 열쇠 만들기 · 보관 (가장 중요)
+계좌번호 · 실명 · 전화 · 외국인등록번호는 이 열쇠로 잠가서 저장한다.
+
+- **잃으면** → 저장된 계좌 · 실명을 아무도 못 읽는다(백업이 있어도 못 읽음). 기사님 전원에게 다시 받아야 함.
+- **새면** → 백업 파일을 가진 사람이 개인정보를 읽을 수 있다.
+
+만들기(서버에서 한 번):
+```
+openssl rand -base64 32
+```
+보관(두 곳, 서버와 다른 곳):
+1. 비밀번호 관리 앱(예: 휴대폰 · PC의 비밀번호 관리자)
+2. 종이에 적어 집 금고 · 서랍 등
+
+저장소(git) · 카톡 · 메일 · 사진에는 절대 넣지 않는다. 열쇠는 한 번 정하면 바꾸지 않는다(바꾸면 예전 자료를 못 읽음).
+
+## 2. 서버 준비 (Ubuntu 24.04, Micro: CPU 1 · 메모리 1GB)
+PC에서 앱 묶기(.NET 설치 없이 도는 한 덩어리):
+```
+dotnet publish Hongdal.Branch/Branch.Web -c Release -r linux-x64 --self-contained -o publish/branch
+```
+서버에 올리기: `publish/branch` 폴더를 `/srv/hongdal/app` 으로 복사(scp 등).
+
+비밀 값 파일 `/etc/hongdal/secrets.env` (권한 600, 주인 root):
+```
+ASPNETCORE_ENVIRONMENT=Production
+ASPNETCORE_URLS=http://127.0.0.1:5000
+ConnectionStrings__Branch=Data Source=/srv/hongdal/data/branch.db
+Branch__DataKey=<1번에서 만든 열쇠>
+Popbill__LinkId=<팝빌 가입 뒤>
+Popbill__SecretKey=<팝빌 가입 뒤>
+Popbill__CorpNum=<사업자번호 숫자만>
+Popbill__IsTest=false
+```
+
+늘 켜 두기 `/etc/systemd/system/hongdal.service`:
+```
+[Unit]
+Description=Hongdal branch web
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/hongdal/app
+ExecStart=/srv/hongdal/app/Branch.Web
+EnvironmentFile=/etc/hongdal/secrets.env
+User=hongdal
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+```
+sudo systemctl enable --now hongdal
+```
+
+## 3. https (자물쇠) — Caddy
+Caddy가 인증서(Let's Encrypt, 무료)를 알아서 받고 갱신한다. `/etc/caddy/Caddyfile`:
+```
+hongdal.kr {
+    reverse_proxy 127.0.0.1:5000
+}
+```
+앱은 Caddy가 넘겨주는 「원래 https였음」 표시를 믿도록 설정돼 있다(Program.cs UseForwardedHeaders).
+주소 업체(가비아 등)에서 `hongdal.kr`의 A 레코드를 서버 공인 IP로.
+
+## 4. 백업
+- **앱이 매일 새벽 4시(KST) 뒤 한 번** DB 전체를 `/srv/hongdal/data/backups/branch-YYYYMMDD.db`로 뜬다. 14일치만 남김. 대표 화면 맨 위에 「마지막 백업 날짜」가 보인다.
+- 백업 안의 계좌 · 실명은 암호화돼 있다(열쇠 없이는 못 읽음).
+- **서버 밖에도 한 부**: 서버가 통째로 망가질 때를 대비해, 일주일에 한 번 최신 백업 파일을 다른 곳(네이버 Object Storage 또는 내 PC)에 복사. 네이버 콘솔의 서버 스냅숏도 가끔 떠 둔다.
+- 되살리기: 앱 끄기 → `branch.db`를 백업 파일로 바꾸기 → 앱 켜기. 열쇠는 같은 것.
+
+## 5. 고칠 때(업데이트) 순서
+1. 대표 화면에서 오늘 백업이 있는지 확인(없으면 서버에서 `branch.db`를 손으로 복사)
+2. 새 `publish/branch`를 올림
+3. `sudo systemctl restart hongdal`
+
+## 6. 오픈 전에 남은 것
+- **표 구조 바꾸기(마이그레이션)**: 지금은 앱이 처음 켤 때 표를 한 번에 만든다(EnsureCreated). 실제 기사님 자료가 들어간 뒤에는 이 방식으로 표에 칸을 더할 수 없다 → 오픈 직전, 설계가 굳으면 EF 마이그레이션으로 바꾼다.
+- **배달 기록 올리기**: 화면은 만들어 둠(더보기 → 배달 기록 올리기, 엑셀 · CSV → 열 맞추기). 실제 배민 파일 한 장으로 열 맞춤 · 결과를 확인해야 함.
+- 개인정보 처리방침(/privacy)의 노란 「확인 필요」 칸 채우기.
+- 팝빌 가입(일반과세자 전환 뒤) → secrets.env에 넣기.

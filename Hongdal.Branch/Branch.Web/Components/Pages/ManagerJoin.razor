@@ -1,0 +1,84 @@
+@page "/manager/join"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject JoinService J
+<PageTitle>홍달 · 가입 신청</PageTitle>
+<h1>가입 신청 <small class="sub">서류 보고 받기 · 돌려보내기</small></h1>
+<p class="sub">받으면 명부에 「등록 중」으로 올라가고 로그인 코드가 나와요. 그다음 <a href="/manager/riders">기사 확인</a>에 확인 결과를 기록 + 배민 파트너센터 라이더 등록 → 명부에서 「운행 시작」. 확인이 끝난 서류는 아래에서 지워 주세요. 가입 주소: <span class="mono">/join</span></p>
+@if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+@if (issued is not null)
+{
+    <section class="card notice"><h2>로그인 코드 — 지금 한 번만 보여요</h2><p class="big">@issued.Value.Login · <span class="mono">@issued.Value.Code</span></p><p class="sub">기사님께 문자 · 카톡으로 알려 주세요.</p></section>
+}
+<form method="post" @formname="joinadmin" @onsubmit="Noop"><AntiforgeryToken />
+@if (rows.Count == 0) { <section class="card"><p class="sub">기다리는 신청이 없어요.</p></section> }
+@foreach (var (a, docs) in rows)
+{
+    <section class="card">
+        <div class="row between wrap"><h2>@J.Name(a)</h2><span class="sub">@Kst.ToKst(a.SubmittedAtUtc ?? a.UpdatedAtUtc).ToString("MM.dd HH:mm") 신청</span></div>
+        <ul class="list kv">
+            <li><span class="sub">휴대폰</span><a href="tel:@J.Phone(a)">@J.Phone(a)</a></li>
+            <li><span class="sub">지역</span><span>@(areas.FirstOrDefault(b => b.Id == a.BranchId)?.Name ?? $"다른 지역: {a.OtherArea}")</span></li>
+            <li><span class="sub">배민커넥트</span><span>@(a.BaeminConnectId ?? "없음")</span></li>
+            <li><span class="sub">시간대(참고)</span><span>@(a.Slots.Length == 0 ? "-" : a.Slots.Replace("lunch", "점심").Replace("afternoon", "오후").Replace("dinner", "저녁").Replace("night", "심야"))</span></li>
+            <li><span class="sub">소득 신고</span><span>@(a.IncomeType == IncomeType.BusinessInvoice ? "사업자" : "원천세 3.3%")</span></li>
+            @if (a.Foreign) { <li><span class="sub">비자</span><span>@a.VisaType</span></li> }
+            <li><span class="sub">보험</span><span>@(a.Insurance == InsuranceKind.BaeminHourly ? "시간제보험(파트너센터에서 확인)" : $"개인 유상운송 · {a.InsuranceUntil:yy.MM.dd}까지")</span></li>
+        </ul>
+        <div class="row gap wrap">
+            @foreach (var d in docs) { <a class="btn small ghost" href="/manager/join/doc/@d.Id" target="_blank">@DocName(d.Kind) 보기</a> }
+            @if (docs.Count == 0) { <span class="chip warn">올린 서류 없음 — 직접 확인</span> }
+        </div>
+        <div class="row gap wrap">
+            <button class="btn small red" name="act" value="accept:@a.Id">받기(명부에 등록)</button>
+            <input name="Note_@a.Id" maxlength="120" placeholder="돌려보낼 때 메모(예: 증권에 유상운송이 안 보여요)" />
+            <button class="btn small ghost" name="act" value="return:@a.Id">돌려보내기</button>
+        </div>
+    </section>
+}
+@if (kept.Count > 0)
+{
+    <section class="card">
+        <h2>확인 뒤 지울 서류</h2>
+        <ul class="list">
+            @foreach (var (a, docs) in kept)
+            {
+                <li><span>@J.Name(a) · @foreach (var d in docs) { <a href="/manager/join/doc/@d.Id" target="_blank">@DocName(d.Kind)</a><text> </text> }</span>
+                    <button class="btn small ghost" name="act" value="purge:@a.Id">확인 끝 · 지우기</button></li>
+            }
+        </ul>
+    </section>
+}
+</form>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private readonly List<(JoinApplication, List<JoinDocument>)> rows = [];
+    private List<(JoinApplication App, List<JoinDocument> Docs)> kept = [];
+    private List<BranchOffice> areas = [];
+    private (string Login, string Code)? issued;
+    private string? message;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        areas = await J.AreasAsync();
+        if (HttpMethods.IsPost(Http?.Request.Method ?? "") && Http!.Request.Form["act"].ToString().Split(':') is [var op, var idText] && long.TryParse(idText, out var id))
+        {
+            try
+            {
+                switch (op)
+                {
+                    case "accept": var (r, login, code) = await J.AcceptAsync(actor, id); issued = (login, code); message = $"{r.DisplayName} 명부에 올렸어요."; break;
+                    case "return": await J.ReturnAsync(actor, id, Http.Request.Form[$"Note_{id}"]); message = "돌려보냈어요. 기사님이 가입 화면에서 메모를 보고 고쳐 다시 보내요."; break;
+                    case "purge": var n = await J.PurgeDocsAsync(actor, id); message = $"서류 {n}개를 지웠어요."; break;
+                }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+        }
+        foreach (var a in await J.SubmittedAsync(actor)) rows.Add((a, await J.DocsAsync(a.Id)));
+        kept = await J.AcceptedWithDocsAsync(actor);
+    }
+    private static string DocName(JoinDocKind k) => k switch { JoinDocKind.Insurance => "보험 증권", JoinDocKind.License => "면허 효력", _ => "범죄경력회보서" };
+    private Task Noop() => Task.CompletedTask;
+}

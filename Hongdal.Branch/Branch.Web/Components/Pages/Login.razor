@@ -1,0 +1,39 @@
+@page "/login"
+@inject BranchDbContext Db
+@inject IWebHostEnvironment Env
+@using Microsoft.EntityFrameworkCore
+<PageTitle>홍달 · 들어가기</PageTitle>
+<section class="card narrow">
+    <h1><span class="red">●</span> 홍달</h1>
+    <p class="sub">홍달 지사 소속 기사님 · 지사장만 들어올 수 있어요. 아이디와 로그인 코드는 지사장이 알려 드려요.</p>
+    @if (E == 1) { <p class="chip warn">아이디나 코드가 맞지 않거나, 지금 홍달 지사 소속이 아니에요.</p> }
+    @if (E == 2) { <p class="chip warn">소속이 끝난 계정이라 들어올 수 없어요.</p> }
+    <form method="post" action="/account/login" class="form">
+        <AntiforgeryToken />
+        <label>아이디 <input name="login" autocomplete="username" placeholder="예: h1-001" required /></label>
+        <label>로그인 코드 <input name="code" type="password" autocomplete="current-password" placeholder="8자리" required /></label>
+        <button class="btn red wide">들어가기</button>
+    </form>
+    <p class="center"><a class="btn ghost wide" href="/join">처음이세요? 가입 신청하기</a></p>
+    <p class="center sub"><a href="/privacy">개인정보 처리방침</a></p>
+    @if (Env.IsDevelopment())
+    {
+        <hr />
+        <p class="sub">개발용 시험 계정 — 모두 꾸민 자료입니다.</p>
+        <div class="grid2">
+            @foreach (var u in users)
+            {
+                <form method="post" action="/account/dev-login"><AntiforgeryToken />
+                    <input type="hidden" name="login" value="@u.Login" />
+                    <button class="btn wide">@u.DisplayName <small>@RoleName(u.Role)</small></button>
+                </form>
+            }
+        </div>
+    }
+</section>
+@code {
+    [SupplyParameterFromQuery(Name = "e")] private int? E { get; set; }
+    private List<AppUser> users = [];
+    protected override async Task OnInitializedAsync() => users = await Db.Users.OrderBy(u => u.Role).ThenBy(u => u.Id).Take(12).ToListAsync();
+    private static string RoleName(Role r) => r switch { Role.Owner => "대표", Role.Manager => "지사장", _ => "기사" };
+}

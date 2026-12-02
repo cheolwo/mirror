@@ -1,0 +1,183 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using Hongdal.Branch.Domain;
+using Hongdal.Branch.Infrastructure;
+using Hongdal.Branch.Web.Components;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
+
+// 홍달 배달 지사 운영 웹 — 설계: docs/AI/Handoffs/2026-12-01-Claude-설계-홍달지사웹.md
+var korean = new System.Globalization.CultureInfo("ko-KR");                 // 요일 · 숫자를 한국식으로(「수」 · 1,000)
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = korean;
+System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = korean;
+var builder = WebApplication.CreateBuilder(args);
+var appData = Path.Combine(builder.Environment.ContentRootPath, "App_Data");
+Directory.CreateDirectory(appData);
+
+builder.Services.AddRazorComponents();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton(TimeProvider.System);
+var connection = builder.Configuration.GetConnectionString("Branch") ?? $"Data Source={Path.Combine(appData, "branch-dev.db")}";
+builder.Services.AddDbContext<BranchDbContext>(o => o.UseSqlite(connection));
+// 매일 백업 — DB 파일 옆 backups 폴더(Branch:BackupDir로 바꿀 수 있음)
+var dbFile = Path.GetFullPath(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connection).DataSource);
+builder.Services.AddSingleton(new DbBackup(builder.Configuration["Branch:BackupDir"] ?? Path.Combine(Path.GetDirectoryName(dbFile)!, "backups")));
+builder.Services.AddHostedService<Hongdal.Branch.Web.DbBackupWorker>();
+// 로그인 쿠키 · 위조 방지 열쇠를 파일로 — 서버를 다시 켜도 기사님이 다시 로그인하지 않게
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(appData, "dp-keys"))).SetApplicationName("hongdal-branch");
+// 서버 앞 https 문지기(Caddy)가 넘겨주는 「원래 https였음」 표시를 믿음
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear(); o.KnownProxies.Clear(); o.KnownProxies.Add(System.Net.IPAddress.Loopback);
+});
+
+// 개인정보 열쇠: 운영은 설정(Branch:DataKey, base64 32바이트 · 비밀 저장소)에서만. 개발은 App_Data에 만들어 둔다(저장소에 올리지 않음).
+var key = builder.Configuration["Branch:DataKey"];
+if (string.IsNullOrEmpty(key))
+{
+    if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Branch:DataKey가 없습니다(운영).");
+    var keyFile = Path.Combine(appData, "dev-data-key.txt");
+    if (!File.Exists(keyFile)) File.WriteAllText(keyFile, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+    key = File.ReadAllText(keyFile).Trim();
+}
+builder.Services.AddSingleton(FieldProtector.FromBase64(key));
+builder.Services.AddSingleton<IGiftSender, DryRunGiftSender>();      // 카카오 선물하기 for Biz 연결 전
+// 계좌 예금주 조회: Popbill:LinkId · Popbill:SecretKey · Popbill:CorpNum(지사 사업자번호)이 설정에 있으면 팝빌,
+// 없으면 개발에서는 시험 모드, 운영에서는 끔(지사장이 직접 확인). 열쇠값은 user-secrets · 환경 변수에만 — 저장소에 넣지 않음.
+var pb = builder.Configuration.GetSection("Popbill");
+IAccountNameChecker accountChecker = !string.IsNullOrWhiteSpace(pb["LinkId"]) && !string.IsNullOrWhiteSpace(pb["SecretKey"]) && !string.IsNullOrWhiteSpace(pb["CorpNum"])
+    ? new PopbillAccountChecker(pb["LinkId"]!, pb["SecretKey"]!, new string(pb["CorpNum"]!.Where(char.IsDigit).ToArray()), pb.GetValue("IsTest", true))
+    : builder.Environment.IsDevelopment() ? new TestAccountChecker() : new NoAccountChecker();
+builder.Services.AddSingleton(accountChecker);
+builder.Services.AddScoped<BranchServices>();
+builder.Services.AddHttpClient<IDiscordPoster, DiscordPoster>(c => c.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddScoped<PeakCheerAdmin>();
+builder.Services.AddScoped<ManagerCalendar>();
+builder.Services.AddHostedService<Hongdal.Branch.Web.PeakCheerWorker>();
+builder.Services.AddHostedService<Hongdal.Branch.Web.NicknameCheckWorker>();
+builder.Services.AddSingleton(new UploadStore(Path.Combine(appData, "uploads")));     // 가입 서류(암호화) — 저장소에 올리지 않음
+builder.Services.AddScoped<JoinService>();
+builder.Services.AddScoped<DeliveryImporter>();
+builder.Services.AddScoped<StickerService>();
+builder.Services.AddSingleton(AreaPeople.Load(Path.Combine(AppContext.BaseDirectory, "Data", "seoul-area-people.json")));
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
+    {
+        o.LoginPath = "/login";
+        o.AccessDeniedPath = "/login";
+        o.Cookie.Name = "hongdal.branch";
+        o.Cookie.HttpOnly = true;
+        o.Cookie.SameSite = SameSiteMode.Lax;
+        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        o.ExpireTimeSpan = TimeSpan.FromHours(12);
+        // 기사님은 소속이 끝나면(나가기) 들고 있던 로그인도 바로 끊는다 — 요청마다 확인
+        o.Events.OnValidatePrincipal = async ctx =>
+        {
+            if (!int.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var uid)) { ctx.RejectPrincipal(); return; }
+            var svc = ctx.HttpContext.RequestServices.GetRequiredService<BranchServices>();
+            if (!await svc.StillAllowedAsync(uid)) { ctx.RejectPrincipal(); await ctx.HttpContext.SignOutAsync(); }
+        };
+    });
+builder.Services.AddAuthorization();
+builder.Services.AddAntiforgery();
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<BranchDbContext>();
+    db.Database.EnsureCreated();                                   // 마이그레이션은 운영 DB를 정한 뒤
+    if (app.Environment.IsDevelopment())
+        DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<FieldProtector>(), TimeProvider.System, Path.Combine(app.Environment.ContentRootPath, "App_Data", "real-links.txt"));
+}
+
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Error", createScopeForErrors: true);
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseAntiforgery();
+app.MapStaticAssets();
+
+// 로그인: 지금은 개발용(시험 계정 고르기)만. 실제 로그인(비밀번호 · 휴대폰 인증)은 ASP.NET Identity로 바꿀 자리.
+// 폼을 IFormCollection으로 받으면 위조 방지 토큰(<AntiforgeryToken />)을 미들웨어가 검사한다.
+static async Task SignIn(HttpContext http, AppUser user)
+{
+    var claims = new List<Claim>
+    {
+        new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+        new(ClaimTypes.Name, user.DisplayName),
+        new(ClaimTypes.Role, user.Role.ToString()),
+    };
+    if (user.BranchId is { } b) claims.Add(new Claim("branch", b.ToString()));
+    if (user.RiderId is { } r) claims.Add(new Claim("rider", r.ToString()));
+    await http.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
+}
+
+// 실제 로그인: 아이디 + 지사장이 발급한 로그인 코드. 기사님은 지금 홍달 지사 소속일 때만 들어올 수 있다.
+app.MapPost("/account/login", async (HttpContext http, BranchServices svc, IFormCollection form) =>
+{
+    var user = await svc.CheckLoginAsync(form["login"], form["code"]);
+    if (user is null) return Results.Redirect("/login?e=1");
+    await SignIn(http, user);
+    return Results.Redirect("/");
+});
+app.MapPost("/account/dev-login", async (HttpContext http, BranchDbContext db, BranchServices svc, IFormCollection form) =>
+{
+    if (!app.Environment.IsDevelopment()) return Results.NotFound();
+    var login = form["login"].ToString();
+    var user = await db.Users.FirstOrDefaultAsync(u => u.Login == login);
+    if (user is null || !await svc.StillAllowedAsync(user.Id)) return Results.Redirect("/login?e=2");
+    await SignIn(http, user);
+    return Results.Redirect("/");
+});
+// 가입 서류 보기(지사장 · 대표만, 볼 때마다 감사 기록)
+app.MapGet("/manager/join/doc/{id:long}", async (HttpContext http, JoinService join, long id) =>
+{
+    var actor = Hongdal.Branch.Web.Security.ActorAccessor.From(http.User);
+    if (actor is null || actor.Role == Role.Rider) return Results.Forbid();
+    try { var (bytes, type) = await join.ReadDocAsync(actor, id); http.Response.Headers.CacheControl = "no-store"; return Results.File(bytes, type); }
+    catch (ScopeViolationException) { return Results.Forbid(); }
+}).RequireAuthorization();
+// 스티커 확인 사진 보기(지사장 · 대표만, 볼 때마다 감사 기록 · 확인하면 지워짐)
+app.MapGet("/manager/sticker/photo/{id:long}", async (HttpContext http, StickerService st, long id) =>
+{
+    var actor = Hongdal.Branch.Web.Security.ActorAccessor.From(http.User);
+    if (actor is null || actor.Role == Role.Rider) return Results.Forbid();
+    try { var (bytes, type) = await st.ReadPhotoAsync(actor, id); http.Response.Headers.CacheControl = "no-store"; return Results.File(bytes, type); }
+    catch (ScopeViolationException) { return Results.NotFound(); }
+}).RequireAuthorization();
+// 은행 대량이체 파일 내려받기(승인된 주정산만)
+app.MapGet("/manager/settlement/transfer.csv", async (HttpContext http, BranchServices svc, int b, string w) =>
+{
+    var actor = Hongdal.Branch.Web.Security.ActorAccessor.From(http.User);
+    if (actor is null || actor.Role == Role.Rider) return Results.Forbid();
+    if (!DateTime.TryParse(w, out var weekKst)) return Results.BadRequest();
+    try
+    {
+        var csv = await svc.TransferCsvAsync(actor, b, Kst.ToUtc(weekKst.Date.AddHours(MissionWeek.CutHour)));
+        var bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(System.Text.Encoding.UTF8.GetBytes(csv)).ToArray();
+        return Results.File(bytes, "text/csv", $"hongdal-transfer-{b}-{weekKst:yyyyMMdd}.csv");
+    }
+    catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { return Results.BadRequest(e.Message); }
+}).RequireAuthorization();
+app.MapPost("/account/logout", async (HttpContext http, IFormCollection form) =>
+{
+    await http.SignOutAsync();
+    return Results.Redirect("/login");
+});
+
+app.MapRazorComponents<App>();
+app.Run();
+
+public partial class Program;

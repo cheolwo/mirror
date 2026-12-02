@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Branch.Domain/Branch.Domain.csproj" />
+  <Project Path="Branch.Infrastructure/Branch.Infrastructure.csproj" />
+  <Project Path="Branch.Tests/Branch.Tests.csproj" />
+  <Project Path="Branch.Web/Branch.Web.csproj" />
+</Solution>

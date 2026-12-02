@@ -1,0 +1,11 @@
+@page "/"
+@attribute [Authorize]
+@inject NavigationManager Nav
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    protected override void OnInitialized()
+    {
+        var a = ActorAccessor.From(Http?.User);
+        Nav.NavigateTo(a?.Role == Role.Rider ? "/rider" : a?.Role is Role.Manager or Role.Owner ? "/admin" : "/login");
+    }
+}

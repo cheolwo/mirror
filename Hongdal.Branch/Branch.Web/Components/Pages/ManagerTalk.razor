@@ -1,0 +1,69 @@
+@page "/manager/talk"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+<PageTitle>홍달 · 기사님 소통</PageTitle>
+@if (branch is not null)
+{
+    <h1>기사님 소통 <small class="sub">@branch.Name · 한 달에 한 번 한 분씩</small></h1>
+    <section class="row gap wrap stats card">
+        <div><span class="sub">이번 달 이야기함</span><b>@rows.Count(r => r.ThisMonth) / @(rows.Count)명</b></div>
+        <div><span class="sub">아직</span><b class="@(rows.Any(r => !r.ThisMonth) ? "red" : "")">@rows.Count(r => !r.ThisMonth)명</b></div>
+        <div><span class="sub">챙길 것</span><b>@rows.Sum(r => r.FollowUps)건</b></div>
+    </section>
+    @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+    <p class="sub">평가 · 제재가 아니라 안부와 불편을 듣는 자리예요. 메모엔 요청 · 약속만 짧게, 건강 · 가족 같은 민감한 이야기는 적지 않아요.</p>
+    @foreach (var r in rows)
+    {
+        <section class="card talk @(r.ThisMonth ? "" : "todo")">
+            <div class="row between wrap">
+                <h2>@r.Rider.DisplayName @if (r.ThisMonth) { <span class="chip ok">이번 달 했음</span> } else { <span class="chip bad">이번 달 아직</span> }</h2>
+                <span class="sub">@(r.Last is { } l ? $"마지막 {Kst.ToKst(l.AtUtc):MM.dd} · {Ch(l.Channel)}" : "기록 없음")</span>
+            </div>
+            @if (r.Last is { } last && !string.IsNullOrEmpty(last.Note)) { <p class="pre">@(last.FollowUp ? "📌 " : "")@last.Note</p> }
+            <div class="row gap wrap">
+                @if (!string.IsNullOrEmpty(r.Phone)) { <a class="btn small" href="tel:@r.Phone">전화</a> <a class="btn small ghost" href="sms:@r.Phone">문자</a> }
+            </div>
+            <details>
+                <summary class="sub">이야기한 것 적기</summary>
+                <form method="post" @formname="@($"t{r.Rider.Id}")" @onsubmit="Noop" class="form">
+                    <AntiforgeryToken /><input type="hidden" name="Rid" value="@r.Rider.Id" />
+                    <div class="row gap wrap">
+                        @foreach (var c in new[] { ContactChannel.Meet, ContactChannel.Call, ContactChannel.Kakao, ContactChannel.Other })
+                        { <label class="check"><input type="radio" name="Ch" value="@((int)c)" checked="@(c == ContactChannel.Meet)" /> @Ch(c)</label> }
+                    </div>
+                    <label>메모(120자) <textarea name="Note" maxlength="120" rows="2" placeholder="요청 · 불편 · 약속한 것"></textarea></label>
+                    <label class="check"><input type="checkbox" name="Follow" value="true" /> 다음에 챙길 것 있음</label>
+                    <button class="btn small red">기록</button>
+                </form>
+            </details>
+        </section>
+    }
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private BranchOffice? branch;
+    private List<BranchServices.TalkRow> rows = [];
+    private string? message;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        branch = await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            var f = Http!.Request.Form;
+            try
+            {
+                if (int.TryParse(f["Rid"], out var rid) && Enum.TryParse<ContactChannel>(f["Ch"], out var ch))
+                { await S.LogTalkAsync(actor, branch.Id, rid, ch, f["Note"], f["Follow"] == "true"); message = "기록했어요."; }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+        }
+        rows = await S.TalkBoardAsync(actor, branch.Id);
+    }
+    private static string Ch(ContactChannel c) => c switch { ContactChannel.Meet => "만남", ContactChannel.Call => "전화", ContactChannel.Kakao => "카톡", _ => "그 밖" };
+    private Task Noop() => Task.CompletedTask;
+}

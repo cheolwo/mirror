@@ -1,0 +1,169 @@
+@page "/join"
+@inject JoinService J
+<PageTitle>홍달 · 가입 신청</PageTitle>
+<section class="card narrow join">
+    <h1><span class="red">●</span> 홍달 가입 신청</h1>
+    @if (app is { Status: JoinStatus.Submitted })
+    {
+        <p class="chip ok">신청을 받았어요</p>
+        <p>지사장이 서류를 확인하고 있어요. 확인이 끝나면 <strong>앱 아이디와 로그인 코드</strong>를 문자 · 카톡으로 알려 드려요. 그 뒤 <a href="/login">들어가기</a>에서 로그인하면 돼요.</p>
+        <p class="sub">배민 쪽 라이더 등록도 지사장이 함께 진행해요(보통 1~2일).</p>
+        <form method="post" @formname="join" @onsubmit="Noop" hidden><AntiforgeryToken /></form>
+    }
+    else if (app is { Status: JoinStatus.Accepted })
+    {
+        <p class="chip ok">가입이 받아들여졌어요</p>
+        <p>지사장이 알려 드린 아이디와 로그인 코드로 <a href="/login">들어가기</a>에서 로그인해 주세요. 배달 전 확인과 배민 등록이 끝나면 운행을 시작할 수 있어요.</p>
+        <form method="post" @formname="join" @onsubmit="Noop" hidden><AntiforgeryToken /></form>
+    }
+    else
+    {
+        <div class="steps">@for (var i = 1; i <= JoinService.Steps; i++) { var n = i; <a class="@(n == step ? "on" : n < Reached ? "done" : "")" href="@(n <= Reached ? $"/join?s={n}" : null)">@n</a> }</div>
+        <p class="sub">@StepTitle(step) · 단계마다 저장돼서, 중간에 나가도 이 폰에서 다시 열면 이어서 할 수 있어요.</p>
+        @if (app?.Status == JoinStatus.Returned) { <p class="chip warn">지사장 메모: @app.ReturnNote</p> }
+        @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+
+        @if (step == 1)
+        {
+            <form method="post" action="/join?s=1" @formname="join" @onsubmit="Noop" class="vform">
+                <AntiforgeryToken /><input type="hidden" name="op" value="1" />
+                <div class="box"><strong>개인정보 수집 · 이용 안내</strong><span class="chip warn">문구 확인 필요</span>
+                    <p class="sub">모으는 것: 이름, 휴대폰, 배달 지역, 배민커넥트 아이디, 소득 신고 형태, (외국인) 체류자격, 보험 가입 여부 · 만기와 확인 서류. 쓰는 곳: 가입 심사, 배민 협력사 라이더 등록, 정산 · 원천세 신고, 연락. 보관: 소속 기간 + 법에서 정한 기간. 확인 서류는 확인이 끝나면 지워요. 동의하지 않을 수 있지만 그러면 가입할 수 없어요. <a href="/privacy" target="_blank">개인정보 처리방침 전문 ›</a></p></div>
+                <label class="check"><input type="checkbox" name="Privacy" value="true" checked="@(app is not null)" required /> 동의합니다(필수)</label>
+                <label>이름 <input name="Name" maxlength="30" value="@(app is null ? "" : J.Name(app))" autocomplete="name" required /></label>
+                <label>휴대폰 <input name="Phone" inputmode="tel" maxlength="13" value="@(app is null ? "" : J.Phone(app))" placeholder="010-0000-0000" autocomplete="tel" required /></label>
+                <button class="btn red wide">다음</button>
+            </form>
+        }
+        else if (step == 2 && app is not null)
+        {
+            <form method="post" action="/join?s=2" @formname="join" @onsubmit="Noop" class="vform">
+                <AntiforgeryToken /><input type="hidden" name="op" value="2" />
+                <p>어느 지역에서 배달하실 건가요? <span class="sub">나중에 앱에서 주 단위로 바꿀 수 있어요.</span></p>
+                <div class="picks">
+                    @foreach (var b in areas)
+                    {
+                        <label class="pick"><input type="radio" name="Branch" value="@b.Id" checked="@(app.BranchId == b.Id)" />
+                            <span><b>@b.Name</b><small>@b.Districts · @(b.Status == BranchStatus.Open ? "운영 중" : "준비 중 — 열리면 알려 드려요")</small></span></label>
+                    }
+                    <label class="pick"><input type="radio" name="Branch" value="" checked="@(app.BranchId is null && app.OtherArea is not null)" /><span><b>다른 지역</b><small>아래에 적어 주세요(예: 성동구)</small></span></label>
+                </div>
+                <label>다른 지역 <input name="Other" maxlength="40" value="@app.OtherArea" placeholder="성동구 · 구리시 …" /></label>
+                <div class="row gap"><a class="btn ghost" href="/join?s=1">이전</a><button class="btn red grow">다음</button></div>
+            </form>
+        }
+        else if (step == 3 && app is not null)
+        {
+            <form method="post" action="/join?s=3" @formname="join" @onsubmit="Noop" class="vform">
+                <AntiforgeryToken /><input type="hidden" name="op" value="3" />
+                <label>배민커넥트 아이디 <input name="Baemin" maxlength="40" value="@app.BaeminConnectId" placeholder="없으면 비워 두세요 — 가입부터 도와드려요" /></label>
+                <label class="check"><input type="checkbox" name="Own" value="true" checked="@app.OwnMotorcycle" /> 본인 명의 오토바이로 배달해요(협력사 라이더 조건)</label>
+                <div><span class="sub">주로 탈 것 같은 시간대(참고용 · 안 지켜도 돼요)</span>
+                    <div class="row gap wrap">@foreach (var (k, t) in SlotNames) { <label class="check"><input type="checkbox" name="Slots" value="@k" checked="@app.Slots.Split(',').Contains(k)" /> @t</label> }</div></div>
+                <label>소득 신고 <select name="Income"><option value="1" selected="@(app.IncomeType != IncomeType.BusinessInvoice)">개인 — 원천세 3.3% 떼고 받기</option><option value="2" selected="@(app.IncomeType == IncomeType.BusinessInvoice)">사업자 — 세금계산서 발행</option></select></label>
+                <label class="check"><input type="checkbox" name="Foreign" value="true" checked="@app.Foreign" /> 외국 국적이에요</label>
+                <label>비자(외국 국적만) <select name="Visa"><option value="">—</option>@foreach (var v in new[] { "F-2", "F-5", "F-6", "그 밖" }) { <option value="@v" selected="@(app.VisaType == v)">@v</option> }</select></label>
+                <div class="row gap"><a class="btn ghost" href="/join?s=2">이전</a><button class="btn red grow">다음</button></div>
+            </form>
+        }
+        else if (step == 4 && app is not null)
+        {
+            <form method="post" action="/join?s=4" enctype="multipart/form-data" @formname="join" @onsubmit="Noop" class="vform">
+                <AntiforgeryToken /><input type="hidden" name="op" value="4" />
+                <div class="box"><strong>유상운송보험(의무)</strong>
+                    <label class="pick"><input type="radio" name="Ins" value="1" checked="@(app.Insurance == InsuranceKind.BaeminHourly)" /><span><b>시간제보험(배민커넥트)</b><small>배달한 시간만큼 내는 보험 — 지사장이 파트너센터에서 확인해요</small></span></label>
+                    <label class="pick"><input type="radio" name="Ins" value="2" checked="@(app.Insurance == InsuranceKind.OwnPaidTransport)" /><span><b>개인 유상운송보험</b><small>증권에 「유상운송용」 · 유효기간 · 대인 한도가 보여야 해요</small></span></label>
+                    <label>보험 만기일(개인 보험) <input type="date" name="Until" value="@(app.InsuranceUntil?.ToString("yyyy-MM-dd"))" /></label>
+                    <label>보험 증권 사진 · PDF @DocChip(JoinDocKind.Insurance)<input type="file" name="DocIns" accept="image/*,application/pdf" /></label>
+                </div>
+                <div class="box"><strong>운전면허 효력</strong>
+                    <p class="sub">경찰청 안전운전 통합민원(efine.go.kr)이나 정부24 · 모바일 면허(PASS)에서 「효력 있음」 화면을 찍어 올려 주세요.</p>
+                    <label>면허 효력 확인 화면 @DocChip(JoinDocKind.License)<input type="file" name="DocLic" accept="image/*,application/pdf" /></label>
+                </div>
+                <p class="sub">서류는 지금 다 못 올려도 돼요. 보험 종류만 고르고 넘어간 뒤, 제출 전에 이 단계로 돌아와 올리거나 지사장에게 직접 보여 주셔도 됩니다. 파일은 암호화해 보관하고 지사장만 봐요(6MB까지).</p>
+                <div class="row gap"><a class="btn ghost" href="/join?s=3">이전</a><button class="btn red grow">저장하고 다음</button></div>
+            </form>
+        }
+        else if (step == 5 && app is not null)
+        {
+            <ul class="list kv">
+                <li><span class="sub">이름 · 휴대폰</span><span>@J.Name(app) · @Mask.Phone(app.PhoneLast4)</span></li>
+                <li><span class="sub">지역</span><span>@(areas.FirstOrDefault(b => b.Id == app.BranchId)?.Name ?? app.OtherArea)</span></li>
+                <li><span class="sub">배민커넥트</span><span>@(app.BaeminConnectId ?? "없음")</span></li>
+                <li><span class="sub">소득 신고</span><span>@(app.IncomeType == IncomeType.BusinessInvoice ? "사업자" : "원천세 3.3%")</span></li>
+                <li><span class="sub">보험</span><span>@(app.Insurance == InsuranceKind.BaeminHourly ? "시간제보험" : $"개인 유상운송 · {app.InsuranceUntil:yy.MM.dd}까지")</span></li>
+                <li><span class="sub">올린 서류</span><span>@(docs.Count == 0 ? "없음 — 지사장에게 직접 보여 주기" : string.Join(" · ", docs.Select(d => DocName(d.Kind))))</span></li>
+            </ul>
+            <form method="post" action="/join?s=5" @formname="join" @onsubmit="Noop" class="vform">
+                <AntiforgeryToken /><input type="hidden" name="op" value="5" />
+                <div class="box"><strong>홍달 운영 원칙</strong>
+                    <p class="sub">기사님은 각자 사장님(위탁)이에요 — 출근 체크 · 제재 없음. 주 100건을 넘기면 넘긴 건마다 +1,000원(상한 없음). 위치는 모으지 않아요. 언제든 나갈 수 있어요.</p></div>
+                <label class="check"><input type="checkbox" name="Principles" value="true" required /> 읽었어요(필수)</label>
+                <label class="check"><input type="checkbox" name="Gift" value="true" checked="@app.GiftConsent" /> 응원 선물(커피 등) 받기 — 전화번호가 선물 발송 업체에 전달돼요(선택)</label>
+                <div class="row gap"><a class="btn ghost" href="/join?s=4">이전</a><button class="btn red grow">가입 신청 보내기</button></div>
+            </form>
+        }
+    }
+    <p class="sub center"><a href="/login">이미 아이디가 있어요 → 들어가기</a></p>
+</section>
+@code {
+    private const string Cookie = "hongdal.join";
+    private static readonly (string, string)[] SlotNames = [("lunch", "아침 · 점심"), ("afternoon", "오후"), ("dinner", "저녁"), ("night", "심야")];
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "s")] private int? S { get; set; }
+    private JoinApplication? app;
+    private List<BranchOffice> areas = [];
+    private List<JoinDocument> docs = [];
+    private int step = 1;
+    private string? message;
+    private bool error;
+    private int Reached => app?.Step ?? 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Http is null) return;
+        app = await J.FindAsync(Http.Request.Cookies[Cookie]);
+        areas = await J.AreasAsync();
+        var moved = false;
+        if (HttpMethods.IsPost(Http.Request.Method))
+        {
+            var f = Http.Request.Form;
+            try
+            {
+                switch (f["op"].ToString())
+                {
+                    case "1":
+                        var (a, fresh) = await J.Step1Async(Http.Request.Cookies[Cookie], f["Privacy"] == "true", f["Name"], f["Phone"]);
+                        app = a;
+                        if (fresh is not null) Http.Response.Cookies.Append(Cookie, fresh, new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Http.Request.IsHttps, MaxAge = TimeSpan.FromDays(60), IsEssential = true });
+                        moved = true; break;
+                    case "2" when app is not null: await J.Step2Async(app, int.TryParse(f["Branch"], out var b) ? b : null, f["Other"]); moved = true; break;
+                    case "3" when app is not null:
+                        await J.Step3Async(app, f["Baemin"], f["Own"] == "true", f["Slots"].Where(x => x is not null).Select(x => x!), f["Income"] == "2" ? IncomeType.BusinessInvoice : IncomeType.Withholding33, f["Foreign"] == "true", f["Visa"]);
+                        moved = true; break;
+                    case "4" when app is not null:
+                        foreach (var (name, kind) in new[] { ("DocIns", JoinDocKind.Insurance), ("DocLic", JoinDocKind.License) })
+                            if (f.Files[name] is { Length: > 0 } file)
+                            {
+                                if (file.Length > JoinService.MaxFileBytes) throw new InvalidOperationException("파일이 너무 커요(6MB까지).");
+                                using var ms = new MemoryStream(); await file.CopyToAsync(ms);
+                                await J.AddDocAsync(app, kind, file.ContentType, ms.ToArray());
+                            }
+                        await J.Step4Async(app, Enum.TryParse<InsuranceKind>(f["Ins"], out var ik) ? ik : InsuranceKind.None, DateOnly.TryParse(f["Until"], out var u) ? u : null);
+                        moved = true; break;
+                    case "5" when app is not null: await J.SubmitAsync(app, f["Principles"] == "true", f["Gift"] == "true"); break;
+                }
+            }
+            catch (InvalidOperationException e) { message = e.Message; error = true; }
+        }
+        step = Math.Clamp(S ?? Reached, 1, Reached);
+        if (moved && !error) step = Math.Min(JoinService.Steps, (S ?? 1) + 1);
+        if (app is null) step = 1;
+        if (app is not null) docs = await J.DocsAsync(app.Id);
+    }
+
+    private RenderFragment DocChip(JoinDocKind k) => docs.Any(d => d.Kind == k) ? @<span class="chip ok">올림 · 다시 올리면 바뀜</span> : @<span class="chip">아직</span>;
+    private static string DocName(JoinDocKind k) => k switch { JoinDocKind.Insurance => "보험 증권", JoinDocKind.License => "면허 효력", _ => "범죄경력회보서" };
+    private static string StepTitle(int s) => s switch { 1 => "1 · 동의와 연락처", 2 => "2 · 배달할 지역", 3 => "3 · 배달 정보", 4 => "4 · 보험과 서류", _ => "5 · 확인하고 보내기" };
+    private Task Noop() => Task.CompletedTask;
+}

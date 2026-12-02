@@ -69,5 +69,8 @@
 	<PackageVersion Include="xunit" Version="2.9.3" />
 	<PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
 	<PackageVersion Include="ZXing.Net" Version="0.16.11" />
+      <PackageVersion Include="QRCoder" Version="1.9.0" />
+      <PackageVersion Include="ExcelDataReader" Version="3.9.0" />
+      <PackageVersion Include="Popbill" Version="1.63.3" />   <!-- 홍달 지사 웹: 계좌 예금주 조회(팝빌) -->
   </ItemGroup>
 </Project>

@@ -1,0 +1,34 @@
+@page "/manager/guide"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject NavigationManager Nav
+@using QRCoder
+@* 기사님 첫 안내 한 장(12-01 23:51) — 가입 QR + 홈 화면에 추가. 폰으로 보여 주거나 인쇄해서 나눠 줌. *@
+<PageTitle>홍달 · 기사님 첫 안내</PageTitle>
+<div class="subhead noprint"><a href="/admin/menu" class="back" aria-label="더보기로">‹</a><h1>기사님 첫 안내</h1></div>
+<p class="sub noprint">기사님께 이 화면을 보여 주거나 인쇄해서 나눠 주세요. QR은 이 앱의 가입 신청 주소예요@(IsLocal ? " — 지금은 PC 시험 주소라 서버에 올린 뒤 다시 인쇄하세요" : "").</p>
+<button class="btn small ghost noprint" onclick="window.print()">인쇄하기</button>
+
+<section class="card guide">
+    <div class="guide-head"><img src="/icon-192.png" alt="" width="56" height="56" /><div><b>홍달 기사님 시작 안내</b><small>앱 설치 없이 폰 브라우저로 써요</small></div></div>
+    <div class="guide-qr">@((MarkupString)qrSvg)<small>@joinUrl</small></div>
+    <ol class="guide-steps">
+        <li><b>QR을 찍어 가입 신청</b><span>이름 · 휴대폰 · 배달할 지역 · 보험 서류를 넣어요. 중간에 나가도 이어서 할 수 있어요.</span></li>
+        <li><b>지사장 확인 → 아이디 · 로그인 코드 받기</b><span>문자나 카톡으로 보내 드려요. 코드는 남에게 알려 주지 마세요.</span></li>
+        <li><b>홈 화면에 홍달 아이콘 만들기</b><span>안드로이드: 크롬 오른쪽 위 ⋮ → 「홈 화면에 추가」(또는 「앱 설치」)<br />아이폰: 사파리 아래 공유 버튼 → 「홈 화면에 추가」</span></li>
+        <li><b>△ 내 정보 채우기</b><span>닉네임(단톡 · 디스코드에서 쓰는 이름) · 정산 계좌 · 내 테마(밤 운행 · 큰 글씨)</span></li>
+        <li><b>소통에서 동네 단톡 · 디스코드 들어가기</b><span>프로필 이름은 앱 닉네임으로 맞춰 주세요.</span></li>
+    </ol>
+    <p class="guide-foot">출근 체크 · 결근 연락 · 제재 없어요 · 위치는 모으지 않아요 · 기사님은 각자 사장님(위탁)</p>
+</section>
+@code {
+    private string joinUrl = "";
+    private string qrSvg = "";
+    private bool IsLocal => joinUrl.Contains("localhost") || joinUrl.Contains("127.0.0.1");
+    protected override void OnInitialized()
+    {
+        joinUrl = Nav.BaseUri.TrimEnd('/') + "/join";
+        using var gen = new QRCodeGenerator();
+        using var data = gen.CreateQrCode(joinUrl, QRCodeGenerator.ECCLevel.M);
+        qrSvg = new SvgQRCode(data).GetGraphic(6);
+    }
+}

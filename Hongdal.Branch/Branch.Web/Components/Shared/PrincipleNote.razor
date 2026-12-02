@@ -1,0 +1,21 @@
+@inject NavigationManager Nav
+@* 원칙 카드에서 넘어온 화면(?p=키) 위에 「왜 이렇게 하나요」 접이 칸 *@
+@if (p is not null)
+{
+    <details class="pnote">
+        <summary><span class="kw on">#@p.Keyword</span> <span>@p.Title</span> <span class="sub">왜 이렇게 하나요 ▾</span></summary>
+        <PrincipleArt Key="@p.Key" Alt="@p.Title" />
+        <p>@p.Summary</p>
+        @foreach (var s in p.Detail) { <h3>@s.Heading</h3><ul class="dots">@foreach (var l in s.Lines) { <li>@l</li> }</ul> }
+        @if (p.Pending is { Length: > 0 }) { <h3>아직 정하는 중 <span class="chip warn">확인 필요</span></h3><ul class="dots">@foreach (var l in p.Pending) { <li>@l</li> }</ul> }
+        <a class="sub" href="/rider?k=@p.Key#principles">‹ 운영 원칙으로</a>
+    </details>
+}
+@code {
+    private Principle? p;
+    protected override void OnInitialized()
+    {
+        var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(Nav.Uri).Query);
+        p = q.TryGetValue("p", out var v) ? RiderPrinciples.Find(v.ToString()) : null;
+    }
+}

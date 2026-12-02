@@ -1,0 +1,99 @@
+@page "/admin/capital"
+@attribute [Authorize(Roles = "Owner")]
+@inject BranchServices S
+@inject TimeProvider Clock
+<PageTitle>홍달 · 자본금 장부</PageTitle>
+<h1>자본금 장부 <small class="sub">대표만 · 지사에 넣고 뺀 현금</small></h1>
+<p class="sub">잔액 = 투입 − 회수 − 자부담 − 비용. 지사 자본과 생활비는 따로 둡니다. 잔액이 멈춤선 아래로 내려가면 세트 증설을 멈추고 다시 봅니다. 「버틸 수 있는 세트」 = (잔액 − 멈춤선) ÷ 세트당 완충금(1주치 배달료).</p>
+@if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+@if (sum is not null)
+{
+    <section class="card row gap wrap stats">
+        <div><span class="sub">잔액</span><b class="@(sum.BelowStop ? "red" : "")">@Mask.Won(sum.BalanceKrw)</b></div>
+        <div><span class="sub">투입 / 회수</span><b>@Mask.Won(sum.DepositKrw) / @Mask.Won(sum.WithdrawKrw)</b></div>
+        <div><span class="sub">자부담 / 비용</span><b class="red">@Mask.Won(sum.TopUpKrw) / @Mask.Won(sum.ExpenseKrw)</b></div>
+        <div><span class="sub">버틸 수 있는 세트(더)</span><b>@sum.SetsAffordable</b></div>
+    </section>
+
+    <section class="card">
+        <h2>지사 셈에서 나온 자부담</h2>
+        @if (selfPay.Count == 0) { <p class="sub">끝난 주 중 관리비보다 보너스 · 선물이 많았던 주가 없어요.</p> }
+        else
+        {
+            <form method="post" @formname="weeks" @onsubmit="Noop"><AntiforgeryToken /><input type="hidden" name="op" value="week" />
+            <ul class="list rows">
+            @foreach (var w in selfPay)
+            {
+                <li>
+                    <div><b>@w.BranchName 지사</b> <small class="sub">@MissionWeek.Label(w.WeekStartUtc)</small><br /><span class="red strong">@Mask.Won(w.SelfPayKrw)</span></div>
+                    @if (w.Recorded) { <span class="chip ok">장부에 있음</span> } else { <button class="btn small" name="Key" value="@w.WeekKey">장부에 넣기</button> }
+                </li>
+            }
+            </ul>
+            </form>
+        }
+    </section>
+
+    <section class="card">
+        <h2>직접 적기</h2>
+        <form method="post" @formname="add" @onsubmit="Noop" class="row gap wrap">
+            <AntiforgeryToken /><input type="hidden" name="op" value="add" />
+            <select name="Kind">@foreach (var k in Enum.GetValues<CapitalKind>()) { <option value="@((int)k)">@Capital.KindName(k)</option> }</select>
+            <input type="number" name="Amount" min="1" step="1000" placeholder="금액(원)" class="w120" required />
+            <input type="date" name="On" value="@today.ToString("yyyy-MM-dd")" />
+            <input name="Memo" maxlength="80" placeholder="메모(예: 겨울 모은 돈 · 지급보증보험)" />
+            <button class="btn small red">적기</button>
+        </form>
+        <table class="tbl"><thead><tr><th>날짜</th><th>종류</th><th class="num">금액</th><th>메모</th></tr></thead><tbody>
+            @foreach (var e in entries) { <tr><td>@e.OnDate.ToString("yy.MM.dd")</td><td>@Capital.KindName(e.Kind)</td><td class="num @(e.Kind == CapitalKind.Deposit ? "" : "red")">@(e.Kind == CapitalKind.Deposit ? "+" : "−")@Mask.Won(e.AmountKrw)</td><td>@e.Memo</td></tr> }
+        </tbody></table>
+    </section>
+
+    <section class="card">
+        <h2>기준 바꾸기</h2>
+        <form method="post" @formname="set" @onsubmit="Noop" class="row gap wrap">
+            <AntiforgeryToken /><input type="hidden" name="op" value="set" />
+            <label class="check">멈춤선 <input type="number" name="Stop" min="0" step="100000" value="@sum.StopLineKrw" class="w120" />원</label>
+            <label class="check">세트당 완충금 <input type="number" name="Buf" min="100000" step="100000" value="@sum.BufferPerSetKrw" class="w120" />원</label>
+            <button class="btn small">저장</button>
+        </form>
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private CapitalSummary? sum;
+    private List<CapitalEntry> entries = [];
+    private List<BranchServices.SelfPayWeek> selfPay = [];
+    private DateOnly today;
+    private string? message;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        today = DateOnly.FromDateTime(Kst.NowKst(Clock));
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            var f = Http!.Request.Form;
+            try
+            {
+                switch (f["op"].ToString())
+                {
+                    case "add" when Enum.TryParse<CapitalKind>(f["Kind"], out var k) && long.TryParse(f["Amount"], out var amt):
+                        await S.AddCapitalAsync(actor, k, amt, DateOnly.TryParse(f["On"], out var d) ? d : today, f["Memo"]); message = "장부에 적었어요."; break;
+                    case "set" when long.TryParse(f["Stop"], out var stop) && long.TryParse(f["Buf"], out var buf):
+                        await S.SetCapitalSettingsAsync(actor, stop, buf); message = "기준을 바꿨어요."; break;
+                    case "week":
+                        var w = (await S.SelfPayWeeksAsync(actor)).FirstOrDefault(x => x.WeekKey == f["Key"]) ?? throw new InvalidOperationException("그 주를 찾지 못했어요.");
+                        await S.AddCapitalAsync(actor, CapitalKind.TopUp, w.SelfPayKrw, DateOnly.FromDateTime(Kst.ToKst(w.WeekStartUtc).AddDays(9)), $"{w.BranchName} {MissionWeek.Label(w.WeekStartUtc)} 자부담", w.BranchId, w.WeekKey);
+                        message = "자부담을 장부에 넣었어요."; break;
+                }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException or ArgumentOutOfRangeException) { message = e.Message; error = true; }
+        }
+        (sum, entries) = await S.CapitalAsync(actor);
+        selfPay = await S.SelfPayWeeksAsync(actor);
+    }
+    private Task Noop() => Task.CompletedTask;
+}

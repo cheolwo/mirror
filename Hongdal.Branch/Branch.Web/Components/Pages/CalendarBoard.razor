@@ -1,0 +1,103 @@
+@page "/manager/calendar"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+@inject Hongdal.Branch.Infrastructure.ManagerCalendar Cal
+@* 지사장 달력 — 날마다 할 일 · 확인할 것(사용자 12-01 21:18) *@
+<PageTitle>홍달 · 달력</PageTitle>
+@if (branch is not null)
+{
+    <div class="row between"><h1>달력 <small class="sub">@branch.Name 지사</small></h1><a class="btn small ghost" href="/manager/calendar">오늘</a></div>
+    @if (message is not null) { <p class="chip @(error ? "bad" : "ok")">@message</p> }
+    <section class="card cal">
+        <div class="row between cal-head">
+            <a class="btn small ghost" href="@Link(month.AddMonths(-1), null)">‹</a>
+            <strong>@(month.Year)년 @(month.Month)월</strong>
+            <a class="btn small ghost" href="@Link(month.AddMonths(1), null)">›</a>
+        </div>
+        <div class="cal-grid">
+            @foreach (var w in new[] { "일", "월", "화", "수", "목", "금", "토" }) { <span class="dow">@w</span> }
+            @for (var d = gridStart; d <= gridEnd; d = d.AddDays(1))
+            {
+                var dd = d;
+                var items = map.GetValueOrDefault(dd) ?? [];
+                var left = items.Count(i => !i.Done);
+                <a class="day @(dd.Month != month.Month ? "other" : "") @(dd == today ? "today" : "") @(dd == pick ? "pick" : "") @(dd < today && left > 0 && items.Any(i => !i.Done && i.Checkable) ? "late" : "")" href="@Link(month, dd)">
+                    <b>@dd.Day</b>
+                    <span class="dots">@foreach (var k in items.Where(i => !i.Done).Select(i => i.Kind).Distinct().Take(4)) { <i class="k@((int)k)"></i> }</span>
+                    @if (left > 0) { <small>@(left)개</small> }
+                </a>
+            }
+        </div>
+        <p class="legend sub"><i class="k1"></i>배민 <i class="k2"></i>정산 <i class="k3"></i>세금 <i class="k4"></i>기사 <i class="k5"></i>소통 <i class="k9"></i>내 일</p>
+    </section>
+
+    <section class="card">
+        <h2>@pick.ToString("M월 d일") (@("일월화수목금토"[(int)pick.DayOfWeek]))@(pick == today ? " · 오늘" : "")</h2>
+        @{ var list = map.GetValueOrDefault(pick) ?? []; }
+        <form method="post" @formname="cal" @onsubmit="Noop"><AntiforgeryToken /><input type="hidden" name="Day" value="@pick.ToString("yyyy-MM-dd")" />
+        @if (list.Count == 0) { <p class="sub">할 일이 없어요.</p> }
+        <ul class="tasks">
+            @foreach (var it in list)
+            {
+                <li class="@(it.Done ? "done" : "")">
+                    @if (it.Checkable) { <button class="tick" name="act" value="toggle:@it.Key" aria-label="@(it.Done ? "끝냄 취소" : "끝냄")">@(it.Done ? "✓" : "")</button> }
+                    else { <span class="tick auto" title="처리하면 저절로 사라져요">•</span> }
+                    <span class="t">
+                        <span class="chip k@((int)it.Kind)">@Hongdal.Branch.Infrastructure.ManagerCalendar.KindName(it.Kind)</span>
+                        @if (it.Href is not null) { <a href="@it.Href">@it.Title</a> } else { <span>@it.Title</span> }
+                        @if (it.Check) { <span class="chip warn">확인 필요</span> }
+                        @if (it.Note is not null) { <small class="sub">@it.Note</small> }
+                    </span>
+                    @if (it.TaskId is { } tid) { <button class="link del" name="act" value="del:@tid" aria-label="지우기">✕</button> }
+                </li>
+            }
+        </ul>
+        </form>
+        <form method="post" @formname="caladd" @onsubmit="Noop" class="row gap addtask"><AntiforgeryToken /><input type="hidden" name="Day" value="@pick.ToString("yyyy-MM-dd")" />
+            <input name="Title" maxlength="80" placeholder="이날 할 일 적기(예: 지급보증보험 갱신)" required />
+            <button class="btn small" name="act" value="add">더하기</button>
+        </form>
+        <p class="sub">• 표시는 처리하면 저절로 사라지는 일이에요. 「확인 필요」는 날짜 · 방법을 계약 · 세무사와 확인해야 하는 일이에요.</p>
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "m")] private string? M { get; set; }
+    [SupplyParameterFromQuery(Name = "d")] private string? D { get; set; }
+    private BranchOffice? branch;
+    private DateOnly today, pick, month, gridStart, gridEnd;
+    private Dictionary<DateOnly, List<CalItem>> map = [];
+    private string? message;
+    private bool error;
+    private Task Noop() => Task.CompletedTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        branch = await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        today = Cal.Today;
+        pick = DateOnly.TryParse(D, out var dd) ? dd : today;
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            var f = Http!.Request.Form;
+            if (DateOnly.TryParse(f["Day"], out var fd)) pick = fd;
+            var act = f["act"].ToString();
+            try
+            {
+                if (act == "add") { await Cal.AddAsync(actor, branch.Id, pick, f["Title"]); message = "더했어요."; }
+                else if (act.StartsWith("toggle:")) await Cal.ToggleAsync(actor, branch.Id, pick, act[7..]);
+                else if (act.StartsWith("del:") && long.TryParse(act[4..], out var id)) { await Cal.DeleteAsync(actor, branch.Id, id); message = "지웠어요."; }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+        }
+        month = M is { Length: 7 } && DateOnly.TryParse(M + "-01", out var mm) ? mm : new DateOnly(pick.Year, pick.Month, 1);
+        gridStart = month.AddDays(-(int)month.DayOfWeek);
+        var last = month.AddMonths(1).AddDays(-1);
+        gridEnd = last.AddDays(6 - (int)last.DayOfWeek);
+        map = await Cal.RangeAsync(actor, branch.Id, gridStart, gridEnd);
+    }
+
+    private static string Link(DateOnly m, DateOnly? d) => $"/manager/calendar?m={m:yyyy-MM}" + (d is { } x ? $"&d={x:yyyy-MM-dd}" : "");
+}

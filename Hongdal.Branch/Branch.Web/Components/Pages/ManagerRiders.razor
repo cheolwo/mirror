@@ -1,0 +1,103 @@
+@page "/manager/riders"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+@inject TimeProvider Clock
+<PageTitle>홍달 · 기사 확인</PageTitle>
+@if (branch is not null)
+{
+    <h1>기사 확인 <small class="sub">@branch.Name 지사 · 협력사 사장님 의무사항</small></h1>
+    <p class="sub">배민커넥트비즈 운영 가이드 기준: 운전면허 효력(분기 1회) · 유상운송보험(분기 1회, 기존 라이더도 2026-12-03부터 의무) · 외국인은 F-2 · F-5 · F-6만. 서류 원본은 보관하지 않고 확인한 기록만 남깁니다.
+    범죄경력 조회는 배민(인증사업자)이 라이더 가입 · 재계약 때 하는 일이라 홍달은 회보서를 받지 않아요 <span class="chip warn">계약 때 확인 필요</span></p>
+    @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+    <section class="card row gap wrap stats">
+        <div><span class="sub">배달 가능</span><b>@rows.Count(r => r.Overall == EligibilityLevel.Ok)명</b></div>
+        <div><span class="sub">곧 확인</span><b class="@(rows.Any(r => r.Overall == EligibilityLevel.Soon) ? "warnText" : "")">@rows.Count(r => r.Overall == EligibilityLevel.Soon)명</b></div>
+        <div><span class="sub">배달 중지 · 확인 필요</span><b class="@(rows.Any(r => r.Overall == EligibilityLevel.Blocked) ? "red" : "")">@rows.Count(r => r.Overall == EligibilityLevel.Blocked)명</b></div>
+    </section>
+    @foreach (var r in rows)
+    {
+        <section class="card">
+            <div class="row between wrap">
+                <h2>@r.Rider.DisplayName @if (r.Rider.Nationality == Nationality.Foreign) { <span class="chip">외국인</span> } <small class="sub">@Mask.Phone(r.Rider.PhoneLast4)</small></h2>
+                @Level(r.Overall)
+            </div>
+            <ul class="list">
+                @foreach (var i in r.Items) { <li>@Level(i.Level) <span>@i.Text</span></li> }
+            </ul>
+            <details>
+                <summary class="sub">확인 기록 남기기</summary>
+                <form method="post" @formname="@($"c{r.Rider.Id}")" @onsubmit="Noop" class="form">
+                    <AntiforgeryToken /><input type="hidden" name="op" value="check" /><input type="hidden" name="RiderId" value="@r.Rider.Id" />
+                    <label>무엇
+                        <select name="Kind">
+                            <option value="2">운전면허 효력(efine.go.kr)</option>
+                            <option value="3">유상운송보험(증권 · 시간제보험)</option>
+                        </select>
+                    </label>
+                    <label>확인한 날 <input type="date" name="On" value="@today.ToString("yyyy-MM-dd")" /></label>
+                    <label>유효기간(보험 만기 등) <input type="date" name="Until" /></label>
+                    <label>메모 <input name="Note" maxlength="80" placeholder="보험사 · 조회처" /></label>
+                    <label class="check"><input type="checkbox" name="Passed" value="true" checked /> 문제 없음</label>
+                    <button class="btn small">기록</button>
+                </form>
+                <form method="post" @formname="@($"f{r.Rider.Id}")" @onsubmit="Noop" class="form">
+                    <AntiforgeryToken /><input type="hidden" name="op" value="foreign" /><input type="hidden" name="RiderId" value="@r.Rider.Id" />
+                    <label>외국인 비자 <select name="Visa"><option value="">—</option>@foreach (var v in new[] { "F-2", "F-5", "F-6", "E-9", "H-2", "D-2", "기타" }) { <option value="@v" selected="@(RiderEligibility.NormalizeVisa(r.Rider.VisaType) == v)">@v</option> }</select></label>
+                    <label>체류 만료일 <input type="date" name="Stay" value="@(r.Rider.StayUntil?.ToString("yyyy-MM-dd"))" /></label>
+                    <label>외국인등록번호(암호화 저장) <input name="Arc" maxlength="20" autocomplete="off" placeholder="@(r.Rider.AlienRegNoProtected is null ? "" : "저장됨 · 바꿀 때만")" /></label>
+                    <label class="check"><input type="checkbox" name="Verified" value="true" checked="@(r.Rider.BaeminForeignVerifiedAtUtc is not null)" /> 배민커넥트 외국인 서류 등록 완료 메일 받음</label>
+                    <label class="check"><input type="checkbox" name="Sent" value="true" checked="@(r.Rider.BaeminIdSentAtUtc is not null)" /> 사장님 채널로 외국인 등록 요청 · ID 전달함</label>
+                    <button class="btn small ghost">외국인 정보 저장</button>
+                </form>
+            </details>
+        </section>
+    }
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private BranchOffice? branch;
+    private List<BranchServices.RiderStatus> rows = [];
+    private DateOnly today;
+    private string? message;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        branch = await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        today = DateOnly.FromDateTime(Kst.NowKst(Clock));
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            var f = Http!.Request.Form;
+            try
+            {
+                if (int.TryParse(f["RiderId"], out var rid) && f["op"] == "check" && Enum.TryParse<ComplianceKind>(f["Kind"], out var kind))
+                {
+                    var on = DateOnly.TryParse(f["On"], out var d) ? d : today;
+                    DateOnly? until = DateOnly.TryParse(f["Until"], out var u) ? u : null;
+                    await S.RecordComplianceAsync(actor, rid, kind, f["Passed"] == "true", on, until, f["Note"]);
+                    message = "확인 기록을 남겼어요.";
+                }
+                else if (int.TryParse(f["RiderId"], out var rid2) && f["op"] == "foreign")
+                {
+                    DateOnly? stay = DateOnly.TryParse(f["Stay"], out var st) ? st : null;
+                    await S.SetForeignAsync(actor, rid2, f["Visa"], stay, f["Arc"], f["Verified"] == "true", f["Sent"] == "true");
+                    message = RiderEligibility.VisaAllowed(f["Visa"]) ? "외국인 정보를 저장했어요." : "저장했어요 — 이 비자로는 협력사 라이더 등록이 안 돼요(F-2 · F-5 · F-6만).";
+                    error = !RiderEligibility.VisaAllowed(f["Visa"]);
+                }
+            }
+            catch (ScopeViolationException e) { message = e.Message; error = true; }
+        }
+        rows = await S.RiderStatusesAsync(actor, branch.Id);
+    }
+
+    private Task Noop() => Task.CompletedTask;
+    private static RenderFragment Level(EligibilityLevel l) => l switch
+    {
+        EligibilityLevel.Blocked => @<span class="chip bad">배달 중지 · 확인 필요</span>,
+        EligibilityLevel.Soon => @<span class="chip warn">곧 확인</span>,
+        _ => @<span class="chip ok">확인 끝</span>,
+    };
+}

@@ -1,0 +1,133 @@
+@page "/admin"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+<PageTitle>홍달 · 관리</PageTitle>
+<h1>관리 <small class="sub">@(isOwner ? "대표" : "지사장") · 한 화면에서</small></h1>
+@if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+
+@if (capital is not null)
+{
+    <section class="card">
+        <div class="row between wrap"><h2>지사 자본</h2><a class="btn small ghost" href="/admin/capital">장부 열기</a></div>
+        <section class="row gap wrap stats">
+            <div><span class="sub">지금 잔액</span><b class="@(capital.BelowStop ? "red" : "")">@Mask.Won(capital.BalanceKrw)</b></div>
+            <div><span class="sub">멈춤선</span><b>@Mask.Won(capital.StopLineKrw)</b></div>
+            <div><span class="sub">버틸 수 있는 세트(더)</span><b>@capital.SetsAffordable</b></div>
+            <div><span class="sub">지금까지 자부담</span><b>@Mask.Won(capital.TopUpKrw)</b></div>
+        </section>
+        @if (capital.BelowStop) { <p class="chip bad">멈춤선 아래예요 — 세트 증설을 멈추고 미션 · 인원 구성을 다시 봐요.</p> }
+        @if (pending > 0) { <p class="chip warn">지사 셈에서 나온 자부담 @(pending)주가 장부에 아직 없어요 → <a href="/admin/capital">장부에서 넣기</a></p> }
+    </section>
+}
+
+@if (transfers.Count > 0)
+{
+    <section class="card notice">
+        <h2>지사 옮기기 신청 @(transfers.Count)건</h2>
+        <p class="sub">배민 파트너센터에서 원래 지사(DP) 계약 종료 → 새 지사(DP) 라이더 등록을 마친 뒤 「처리 완료」를 누르면 소속이 바뀝니다(옮기기는 그 수요일 06:00부터).</p>
+        <form method="post" @formname="transfers" @onsubmit="Noop"><AntiforgeryToken /><input type="hidden" name="op" value="transfer" />
+        <ul class="list">
+            @foreach (var t in transfers)
+            {
+                <li>
+                    <span><strong>@t.RiderName</strong> @t.FromName → @t.ToName · @(t.Request.IsReturn ? "바로 복귀" : Kst.ToKst(t.Request.EffectiveUtc).ToString("MM.dd(ddd) HH:mm") + "부터")</span>
+                    @if (t.CanComplete) { <button class="btn small" name="Id" value="@t.Request.Id">처리 완료</button> }
+                    else { <span class="chip">@t.ToName 지사장이 처리</span> }
+                </li>
+            }
+        </ul>
+        </form>
+    </section>
+}
+else { <form method="post" @formname="transfers" @onsubmit="Noop" hidden><AntiforgeryToken /></form> }
+@foreach (var c in cards)
+{
+    <section class="card">
+        <div class="row between wrap"><h2>@(c.Branch.Number)호 @c.Branch.Name</h2><span class="sub">@MissionWeek.Label(c.ThisWeek.WeekStartUtc) · 이번 주 예상</span></div>
+        <div class="tiles">
+            <a class="tile" href="/money">
+                <span class="sub">관리비 − 보너스 · 선물</span>
+                <b class="@(c.ThisWeek.MarginKrw < 0 ? "red" : "")">@Mask.Won(c.ThisWeek.MarginKrw)</b>
+                <small>@(c.ThisWeek.SelfPayKrw > 0 ? $"자부담 {c.ThisWeek.SelfPayKrw:N0}원 예상" : "자부담 없음")</small>
+            </a>
+            <a class="tile" href="/money/riders?w=0">
+                <span class="sub">기사별 셈</span><b>@(c.ThisWeek.RidersOver)명</b><small>100건 넘긴 기사님</small>
+            </a>
+            <a class="tile" href="/manager/riders">
+                <span class="sub">기사 확인</span>
+                <b class="@(c.RidersBlocked > 0 ? "red" : "")">@(c.RidersBlocked)명 중지</b><small>곧 확인 @(c.RidersSoon)명</small>
+            </a>
+            <a class="tile" href="/manager/talk">
+                <span class="sub">이번 달 소통</span>
+                <b class="@(c.TalkedThisMonth < c.Riders ? "red" : "")">@c.TalkedThisMonth / @(c.Riders)명</b><small>한 달에 한 번 한 분씩</small>
+            </a>
+            <div class="tile">
+                <span class="sub">응원 선물 · 이번 주 감사</span><b>@(c.GiftCandidates)명</b>
+                <small>남은 예산 @Mask.Won(c.GiftRemainingKrw)</small>
+                <a class="btn small red" href="/manager/gifts">선물하기</a>
+            </div>
+        </div>
+
+        <h3>공지 · 단톡</h3>
+        <p class="sub">카카오톡 단톡방은 카카오가 외부 앱에 관리 기능을 열어 두지 않아서, <strong>공지는 이 앱에</strong>(기사님 첫 화면에 뜸) 쓰고 <strong>대화는 단톡 링크</strong>로 이어 줍니다.
+            @if (!c.HasChat) { <span>단톡 주소가 없어요 → <a href="/manager/links">지사 링크에서 「기사님 단톡」 추가</a></span> } else { <span class="chip ok">단톡 링크 있음 · 기사님만 보임</span> }</p>
+        <form method="post" @formname="@($"n{c.Branch.Id}")" @onsubmit="Noop" class="form">
+            <AntiforgeryToken /><input type="hidden" name="op" value="notice" /><input type="hidden" name="BranchId" value="@c.Branch.Id" />
+            <label>제목 <input name="Title" maxlength="60" required /></label>
+            <label>내용 <textarea name="Body" maxlength="1000" rows="3"></textarea></label>
+            <label class="check"><input type="checkbox" name="Pinned" value="true" /> 맨 위에 고정</label>
+            <button class="btn small">공지 올리기</button>
+        </form>
+        <form method="post" @formname="@($"dn{c.Branch.Id}")" @onsubmit="Noop"><AntiforgeryToken /><input type="hidden" name="op" value="delnotice" />
+        @if (notices.TryGetValue(c.Branch.Id, out var ns) && ns.Count > 0)
+        {
+            <ul class="list">
+                @foreach (var n in ns)
+                {
+                    <li>
+                        <span>@(n.Pinned ? "📌 " : "")<strong>@n.Title</strong> <span class="sub">@Kst.ToKst(n.CreatedAtUtc).ToString("MM.dd HH:mm")</span></span>
+                        <button class="link" name="Id" value="@n.Id">지우기</button>
+                    </li>
+                }
+            </ul>
+        }
+        </form>
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private List<BranchServices.AdminBranchCard> cards = [];
+    private readonly Dictionary<int, List<BranchNotice>> notices = [];
+    private CapitalSummary? capital;
+    private List<BranchServices.TransferRow> transfers = [];
+    private int pending;
+    private bool isOwner, error;
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        isOwner = actor.IsOwner;
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            var f = Http!.Request.Form;
+            try
+            {
+                if (f["op"] == "notice" && int.TryParse(f["BranchId"], out var bid)) { await S.AddNoticeAsync(actor, bid, f["Title"], f["Body"], f["Pinned"] == "true"); message = "공지를 올렸어요. 기사님 첫 화면에 보여요."; }
+                else if (f["op"] == "delnotice" && long.TryParse(f["Id"], out var nid)) { await S.DeleteNoticeAsync(actor, nid); message = "공지를 지웠어요."; }
+                else if (f["op"] == "transfer" && long.TryParse(f["Id"], out var tid)) { await S.CompleteMoveAsync(actor, tid); message = "처리했어요. 소속이 바뀝니다."; }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+        }
+        cards = await S.AdminCardsAsync(actor);
+        transfers = await S.TransfersForManagerAsync(actor);
+        foreach (var c in cards) notices[c.Branch.Id] = await S.NoticesAsync(actor, c.Branch.Id, 5);
+        if (isOwner)
+        {
+            capital = (await S.CapitalAsync(actor)).Summary;
+            pending = (await S.SelfPayWeeksAsync(actor)).Count(w => !w.Recorded);
+        }
+    }
+    private Task Noop() => Task.CompletedTask;
+}

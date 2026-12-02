@@ -1,0 +1,63 @@
+@page "/owner"
+@attribute [Authorize(Roles = "Owner")]
+@inject BranchServices S
+@inject TimeProvider Clock
+@inject DbBackup Backup
+<PageTitle>홍달 · 대표</PageTitle>
+<h1>대표 · 지사 다섯 곳</h1>
+@{ var bk = Backup.Read(); }
+<section class="card row between wrap">
+    <div><b>매일 백업</b> <small class="sub">새벽 4시 · 최근 @(DbBackup.Keep)일치 보관</small></div>
+    @if (bk.LastDay is { } last) { <span class="chip @(last >= DateOnly.FromDateTime(Kst.NowKst(Clock)).AddDays(-1) ? "ok" : "warn")">마지막 @last.ToString("MM.dd") · @(bk.Count)개</span> }
+    else { <span class="chip warn">아직 없음 — 새벽 4시 뒤 첫 백업</span> }
+</section>
+<section class="card">
+    <h2>이번 달(@month) 응원 예산</h2>
+    <table class="tbl">
+        <thead><tr><th>지사</th><th>상태</th><th class="num">예산</th><th class="num">쓴 돈</th><th>예산 바꾸기</th></tr></thead>
+        <tbody>
+            @foreach (var (b, budget, spent) in rows)
+            {
+                <tr>
+                    <td>@(b.Number)호 @b.Name</td>
+                    <td>@(b.Status == BranchStatus.Open ? "운영" : "준비 중")</td>
+                    <td class="num">@Mask.Won(budget)</td>
+                    <td class="num">@Mask.Won(spent)</td>
+                    <td>
+                        <form method="post" @formname="@($"b{b.Id}")" @onsubmit="Noop" class="row gap">
+                            <AntiforgeryToken /><input type="hidden" name="BranchId" value="@b.Id" />
+                            <input type="number" name="Amount" min="0" max="10000000" step="1000" value="@budget" class="w120" />
+                            <button class="btn small">저장</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (message is not null) { <p class="chip ok">@message</p> }
+</section>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private string month = "";
+    private List<(BranchOffice, int, int)> rows = [];
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        month = Kst.MonthOf(Clock.GetUtcNow().UtcDateTime);
+        if (HttpMethods.IsPost(Http?.Request.Method ?? "") && int.TryParse(Http!.Request.Form["BranchId"], out var bid) && int.TryParse(Http.Request.Form["Amount"], out var amount))
+        {
+            await S.SetBudgetAsync(actor, bid, month, amount);
+            message = "저장했어요.";
+        }
+        foreach (var b in await S.BranchesAsync(actor))
+        {
+            var (budget, spent) = await S.BudgetAsync(actor, b.Id, month);
+            rows.Add((b, budget, spent));
+        }
+    }
+
+    private Task Noop() => Task.CompletedTask;
+}

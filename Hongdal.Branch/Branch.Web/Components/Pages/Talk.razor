@@ -1,0 +1,68 @@
+@page "/talk"
+@attribute [Authorize(Roles = "Rider")]
+@inject BranchServices S
+@* 소통 — 지사 단톡 · 동네 디스코드 방 · 공지 · 한 달에 한 번 안부(사용자 12-01 20:35) *@
+<PageTitle>홍달 · 소통</PageTitle>
+<div class="subhead"><a href="/me" class="back" aria-label="내 정보로">‹</a><h1>소통</h1></div>
+@if (branch is not null)
+{
+    <section class="card nickbar">
+        @if (nick is { } myNick) { <p>단톡 · 디스코드에서는 닉네임 <strong>「@myNick」</strong>로 프로필을 맞춰 주세요. <a href="/me/profile">바꾸기</a></p> }
+        else { <p>단톡 · 디스코드에 들어가기 전에 <a class="btn small red" href="/me/profile">닉네임 정하기 ›</a></p> }
+        <p class="sub">다른 기사님께는 닉네임만 보여요. 실명 · 연락처는 지사장만 알아요.</p>
+    </section>
+
+    <section class="card talk-kakao">
+        <h2>기사님 단톡</h2>
+        <p class="sub">기사님들끼리 이야기하는 카카오톡 오픈채팅이에요. 지사장도 「홍달」로 같이 있어요.</p>
+        @if (chats.Count == 0) { <p class="chip warn">아직 단톡 링크가 없어요 — 지사장이 걸면 여기 생겨요.</p> }
+        @foreach (var c in chats) { <a class="btn block kakao" href="@c.Url" target="_blank" rel="noopener noreferrer">@c.Title 들어가기 ›</a> }
+    </section>
+
+    <section class="card">
+        <h2>동네 디스코드 방</h2>
+        <p class="sub">길 막힘 · 날씨 · 가게 대기 같은 동네 소식을 나눠요. 홍달 기사님이면 세 방 모두 들어갈 수 있어요.</p>
+        @if (rooms.Count == 0) { <p class="sub">아직 열린 방이 없어요.</p> }
+        <ul class="mymenu">
+            @foreach (var r in rooms)
+            {
+                <li><a class="ext" href="@r.Url" target="_blank" rel="noopener noreferrer"><span>@r.Title</span><span class="v">@(r.Mine ? "내 지사" : r.BranchName)</span></a></li>
+            }
+        </ul>
+        <p class="sub">내 위치, 고객 주소 · 전화번호는 올리지 말아 주세요.</p>
+    </section>
+
+    <section class="card">
+        <h2>지사 공지</h2>
+        @if (notices.Count == 0) { <p class="sub">공지가 없어요.</p> }
+        @foreach (var n in notices.Take(5))
+        {
+            <details open="@n.Pinned"><summary>@(n.Pinned ? "📌 " : "")<strong>@n.Title</strong> <span class="sub">@Kst.ToKst(n.CreatedAtUtc).ToString("MM.dd")</span></summary><p class="pre">@n.Body</p></details>
+        }
+    </section>
+
+    <section class="card">
+        <h2>지사장과</h2>
+        <p>한 달에 한 번 지사장이 먼저 안부를 여쭤요. 불편한 점이나 바라는 점은 그때든, 단톡에서든 언제든 편하게 말해 주세요.</p>
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private BranchOffice? branch;
+    private List<BranchLink> chats = [];
+    private string? nick;
+    private List<BranchServices.DiscordRoom> rooms = [];
+    private List<BranchNotice> notices = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor?.RiderId is null) return;
+        branch = await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        chats = (await S.MemberLinksAsync(actor, branch.Id)).Where(l => l.Kind == LinkKind.KakaoChat).ToList();
+        nick = (await S.MyProfileAsync(actor)).Nickname;
+        rooms = await S.DiscordRoomsAsync(actor);
+        notices = await S.NoticesAsync(actor, branch.Id, 5);
+    }
+}

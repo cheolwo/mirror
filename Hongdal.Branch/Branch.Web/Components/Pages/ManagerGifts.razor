@@ -1,0 +1,216 @@
+@page "/manager/gifts"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+@inject TimeProvider Clock
+@inject StickerService Sticker
+<PageTitle>홍달 · 응원 선물</PageTitle>
+@if (branch is not null)
+{
+    <h1>응원 선물 <small class="sub">@branch.Name 지사 · @month</small></h1>
+    <section class="card row gap wrap stats">
+        <div><span class="sub">이번 달 응원 예산</span><b>@Mask.Won(budget)</b></div>
+        <div><span class="sub">쓴 돈</span><b>@Mask.Won(spent)</b></div>
+        <div><span class="sub">남은 돈</span><b class="@(budget - spent <= 0 ? "red" : "")">@Mask.Won(budget - spent)</b></div>
+        <div><span class="sub">보내는 곳</span><b>@S.Sender.Name</b></div>
+    </section>
+    @if (budget == 0) { <p class="chip warn">이번 달 예산이 아직 없어요 — 대표가 정합니다.</p> }
+
+    @* 홍달 스티커(12-02) — 배달통 사진 확인 → 30일 「스티커 기사님」 → 아래 규칙 3으로 그달 커피 *@
+    <section class="card">
+        <div class="row between wrap"><h2>홍달 스티커</h2><span class="sub">스티커 기사님 <b>@(stickerValid)명</b> · 확인 기다림 <b>@(stickerPending.Count)</b></span></div>
+        <p>지사 등급 <b>@StickerCadence.GradeName(branch.Grade)</b> → 스티커 기사님 커피 <b class="red">@StickerCadence.PeriodName(StickerCadence.PeriodOf(branch.Grade))</b> <small class="sub">(브론즈 · 실버 · 골드 달마다 · 다이아 2주마다 · 마스터 매주)</small></p>
+        @if (actor?.IsOwner == true)
+        {
+            <form method="post" @formname="grade" @onsubmit="Noop" class="row gap wrap">
+                <AntiforgeryToken />
+                <select name="Grade">@foreach (var g in Enum.GetValues<BranchGrade>()) { <option value="@((int)g)" selected="@(g == branch.Grade)">@StickerCadence.GradeName(g)</option> }</select>
+                <button class="btn small ghost" name="op" value="grade">등급 바꾸기(대표)</button>
+            </form>
+        }
+        else { <form method="post" @formname="grade" @onsubmit="Noop" hidden><AntiforgeryToken /></form> }
+        @if (stickerMessage is not null) { <p class="chip ok">@stickerMessage</p> }
+        <form method="post" @formname="sticker" @onsubmit="Noop" hidden="@(stickerPending.Count == 0)">
+            <AntiforgeryToken />
+            <ul class="list rows">
+                @foreach (var (c, label) in stickerPending)
+                {
+                    <li class="sticker-row">
+                        <a href="/manager/sticker/photo/@c.Id" target="_blank"><img src="/manager/sticker/photo/@c.Id" alt="배달통 사진" loading="lazy" /></a>
+                        <div><b>@label</b><br /><small class="sub">@Kst.ToKst(c.SubmittedAtUtc).ToString("MM.dd HH:mm") 올림</small>
+                            <select name="why@(c.Id)"><option>스티커가 잘 안 보여요</option><option>홍달 스티커가 아니에요</option><option>얼굴 · 번호판이 보여요 — 다시 찍어 주세요</option></select>
+                            <div class="row gap"><button class="btn small" name="Review" value="ok:@c.Id">확인(30일)</button><button class="btn small ghost" name="Review" value="no:@c.Id">다시 찍어 주세요</button></div>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </form>
+        <p class="sub">사진은 확인하면 바로 지워져요. 스티커 기사님께 커피를 보내려면 아래 규칙에서 「홍달 스티커 기사님」을 고르세요(한 기간에 한 번 — 달력에 보내는 날이 떠요). 스티커를 붙인 대가로 주는 선물이라 세금 처리는 <span class="chip warn">세무사 확인 필요</span></p>
+    </section>
+
+    <section class="card">
+        <h2>1 · 누구에게 보낼까</h2>
+        <form method="get" class="form">
+            <label>규칙
+                <select name="kind">
+                    <option value="1" selected="@(kind == GiftRuleKind.DeliveredOnDay)">그날 배달한 기사님 전원(예: 비 · 눈 오는 날)</option>
+                    <option value="2" selected="@(kind == GiftRuleKind.ThanksThisWeek)">이번 미션 주(수 06:00~)에 함께한 기사님 전원</option>
+                    <option value="3" selected="@(kind == GiftRuleKind.StickerMonthly)">홍달 스티커 기사님(스티커 확인된 분 · 등급에 따라 @StickerCadence.PeriodName(StickerCadence.PeriodOf(branch.Grade)) 한 번 · 그 기간 배달 1건 이상)</option>
+                </select>
+            </label>
+            <label>날짜 <input type="date" name="date" value="@date.ToString("yyyy-MM-dd")" /></label>
+            <label>선물
+                <select name="product">
+                    @foreach (var p in products) { <option value="@p.Id" selected="@(p.Id == productId)">@p.Name · @Mask.Won(p.PriceKrw)</option> }
+                </select>
+            </label>
+            <label>한마디 <input name="reason" maxlength="40" value="@reason" placeholder="비 오는 날 고맙습니다" /></label>
+            <button class="btn">후보 보기</button>
+        </form>
+        <p class="sub">미션 100건 같은 실적에 묶은 선물은 보수로 볼 여지가 있어 규칙에 넣지 않았어요. <span class="chip warn">세무사 확인 필요</span></p>
+    </section>
+
+    @if (plan is not null)
+    {
+        <section class="card">
+            <div class="row between"><h2>2 · 후보 @(plan.Count)명 · @Mask.Won(plan.TotalKrw)</h2><span class="sub">남은 예산 @Mask.Won(plan.RemainingKrw)</span></div>
+            <table class="tbl">
+                <thead><tr><th>기사</th><th class="num">배달</th><th>보냄?</th></tr></thead>
+                <tbody>
+                    @foreach (var c in plan.Candidates)
+                    {
+                        <tr class="@(c.Included ? "" : "muted")"><td>@c.DisplayName</td><td class="num">@c.Deliveries</td><td>@(c.Included ? "보냄" : c.ExcludedBecause)</td></tr>
+                    }
+                </tbody>
+            </table>
+            @if (!plan.WithinBudget) { <p class="red strong">예산을 넘어요 — 승인할 수 없습니다.</p> }
+            <form method="post" @formname="approve" @onsubmit="Approve" class="row gap wrap">
+                <AntiforgeryToken />
+                <input type="hidden" name="Input.Kind" value="@((int)kind)" />
+                <input type="hidden" name="Input.Date" value="@date.ToString("yyyy-MM-dd")" />
+                <input type="hidden" name="Input.ProductId" value="@productId" />
+                <input type="hidden" name="Input.Reason" value="@reason" />
+                <label class="check"><input type="checkbox" name="Input.Confirm" value="true" required /> @(plan.Count)명에게 @Mask.Won(plan.TotalKrw)어치 보내는 것을 승인합니다</label>
+                <button class="btn red" disabled="@(!plan.CanApprove)">승인하고 보내기</button>
+            </form>
+            <p class="sub">지금은 「시험 발송」이라 실제로 보내지 않아요. 카카오톡 선물하기 for Biz(모바일 교환권 오픈 API) 가입 · 인증키 발급 뒤 붙입니다.</p>
+        </section>
+    }
+    @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+
+    <section class="card">
+        <h2>보낸 기록 · @month</h2>
+        @if (history.Count == 0) { <p class="sub">아직 없어요.</p> }
+        else
+        {
+            <table class="tbl">
+                <thead><tr><th>기사</th><th>선물</th><th>까닭</th><th class="num">금액</th><th>상태</th><th>승인</th></tr></thead>
+                <tbody>
+                    @foreach (var (g, name) in history)
+                    {
+                        <tr><td>@name</td><td>@g.ProductName</td><td>@g.Reason</td><td class="num">@Mask.Won(g.PriceKrw)</td><td>@StatusName(g)</td><td class="sub">@Kst.ToKst(g.ApprovedAtUtc).ToString("MM.dd HH:mm")</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "kind")] private int? KindQ { get; set; }
+    [SupplyParameterFromQuery(Name = "date")] private string? DateQ { get; set; }
+    [SupplyParameterFromQuery(Name = "product")] private int? ProductQ { get; set; }
+    [SupplyParameterFromQuery(Name = "reason")] private string? ReasonQ { get; set; }
+    [SupplyParameterFromForm(FormName = "approve")] private ApproveInput? Input { get; set; }
+
+    public sealed class ApproveInput
+    {
+        public int Kind { get; set; }
+        public string? Date { get; set; }
+        public int ProductId { get; set; }
+        public string? Reason { get; set; }
+        public bool Confirm { get; set; }
+    }
+
+    private Actor? actor;
+    private BranchOffice? branch;
+    private string month = "";
+    private int budget, spent, productId;
+    private GiftRuleKind kind = GiftRuleKind.DeliveredOnDay;
+    private DateOnly date;
+    private string reason = "";
+    private List<GiftProduct> products = [];
+    private GiftPlan? plan;
+    private List<(GiftSend, string)> history = [];
+    private string? message;
+    private bool error;
+    private int stickerValid;
+    private List<(StickerCheck, string)> stickerPending = [];
+    private string? stickerMessage;
+    private Task Noop() => Task.CompletedTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        branch = await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        products = await S.ProductsAsync();
+        var todayKst = DateOnly.FromDateTime(Kst.NowKst(Clock));
+        var posted = Input is not null && HttpMethods.IsPost(Http?.Request.Method ?? "");
+        kind = (GiftRuleKind)(posted ? Input!.Kind : KindQ ?? 1);
+        if (!Enum.IsDefined(kind)) kind = GiftRuleKind.DeliveredOnDay;
+        date = DateOnly.TryParse(posted ? Input!.Date : DateQ, out var d) ? d : todayKst;
+        productId = posted ? Input!.ProductId : ProductQ ?? products.FirstOrDefault()?.Id ?? 0;
+        reason = (posted ? Input!.Reason : ReasonQ) ?? "";
+        if (posted) await DoApprove();
+        if (HttpMethods.IsPost(Http?.Request.Method ?? "") && Http!.Request.Form["op"] == "grade" && int.TryParse(Http.Request.Form["Grade"], out var gv))
+        {
+            try { await S.SetGradeAsync(actor, branch.Id, (BranchGrade)gv); branch = await S.MyBranchAsync(actor); stickerMessage = $"지사 등급을 {StickerCadence.GradeName(branch!.Grade)}(으)로 바꿨어요 — 스티커 커피 {StickerCadence.PeriodName(StickerCadence.PeriodOf(branch.Grade))}."; }
+            catch (Exception e) when (e is ScopeViolationException or ArgumentOutOfRangeException) { stickerMessage = e.Message; }
+        }
+        if (HttpMethods.IsPost(Http?.Request.Method ?? "") && Http!.Request.Form["Review"].ToString().Split(':') is [var op, var idText] && long.TryParse(idText, out var sid))
+        {
+            try { await Sticker.ReviewAsync(actor, sid, op == "ok", Http.Request.Form[$"why{sid}"]); stickerMessage = op == "ok" ? "확인했어요 — 30일 동안 스티커 기사님이에요. 사진은 지웠어요." : "다시 찍어 달라고 알렸어요. 사진은 지웠어요."; }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { stickerMessage = e.Message; }
+        }
+        (stickerValid, _) = await Sticker.CountsAsync(actor, branch.Id);
+        stickerPending = await Sticker.PendingAsync(actor, branch.Id);
+        await Load(showPlan: KindQ is not null || posted);
+    }
+
+    private Task Approve() => Task.CompletedTask;      // 처리는 OnInitializedAsync에서(정적 렌더 한 번에)
+
+    private async Task DoApprove()
+    {
+        if (actor is null || branch is null) return;
+        if (Input?.Confirm != true) { message = "승인 칸에 표시해 주세요."; error = true; return; }
+        try
+        {
+            var (ok, failed) = await S.ApproveAsync(actor, new BranchServices.GiftDraft(branch.Id, kind, date, productId, reason), reason);
+            message = $"승인했어요 · 보냄 {ok}명" + (failed > 0 ? $" · 실패 {failed}명" : "") + (S.Sender.IsDryRun ? " (시험 발송 — 실제로 보내지 않음)" : "");
+        }
+        catch (Exception e) when (e is InvalidOperationException or ScopeViolationException or ArgumentException)
+        {
+            message = e.Message;
+            error = true;
+        }
+    }
+
+    private async Task Load(bool showPlan)
+    {
+        if (actor is null || branch is null) return;
+        month = Kst.MonthOf(Clock.GetUtcNow().UtcDateTime);                 // 예산 · 기록은 이번 달
+        (budget, spent) = await S.BudgetAsync(actor, branch.Id, month);
+        if (showPlan && productId > 0)
+            plan = (await S.PlanAsync(actor, new BranchServices.GiftDraft(branch.Id, kind, date, productId, reason))).Plan;
+        history = await S.GiftHistoryAsync(actor, branch.Id, month);
+    }
+
+    private static string StatusName(GiftSend g) => g.Status switch
+    {
+        GiftStatus.Sent => g.ProviderOrderId?.StartsWith("dry-") == true ? "시험 발송" : "보냄",
+        GiftStatus.Failed => "실패",
+        GiftStatus.Canceled => "취소",
+        _ => "승인됨",
+    };
+}

@@ -1,0 +1,10 @@
+# 지사 웹: 개발 DB · 개발용 열쇠 · 내려받은 정산서는 저장소에 넣지 않는다
+**/App_Data/
+*.db
+*.db-shm
+*.db-wal
+dev-data-key.txt
+_to_delete/
+phone-trial-*.db
+run-phone-usb.log
+Branch.Web/App_Data/uploads/

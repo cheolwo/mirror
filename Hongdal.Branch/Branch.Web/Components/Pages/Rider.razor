@@ -1,0 +1,70 @@
+@page "/rider"
+@attribute [Authorize(Roles = "Rider")]
+@inject BranchServices S
+<PageTitle>홍달 · 운영 원칙</PageTitle>
+@if (actor is not null && week is not null)
+{
+    <h1>@actor.DisplayName <small class="sub">@branch?.Name 지사</small></h1>
+    @if (notices.Count > 0 || chat is not null)
+    {
+        <section class="card notice">
+            <div class="row between wrap"><h2>지사 공지</h2>@if (chat is not null) { <a class="btn small kakao" href="@chat.Url" target="_blank" rel="noopener noreferrer">기사님 단톡 열기</a> }</div>
+            @foreach (var n in notices.Take(3))
+            {
+                <details open="@n.Pinned"><summary>@(n.Pinned ? "📌 " : "")<strong>@n.Title</strong> <span class="sub">@Kst.ToKst(n.CreatedAtUtc).ToString("MM.dd")</span></summary><p class="pre">@n.Body</p></details>
+            }
+        </section>
+    }
+    <section class="card" id="principles">
+        <h2>○ 홍달 지사 운영 원칙</h2>
+        <nav class="kws" aria-label="원칙 키워드">
+            @foreach (var x in RiderPrinciples.All) { <a class="kw @(x.Key == pick.Key ? "on" : "")" href="/rider?k=@x.Key#principles">#@x.Keyword</a> }
+        </nav>
+        <a class="pcard" href="@(pick.Related?.Href ?? $"/rider/p/{pick.Key}")?p=@pick.Key">
+            <PrincipleArt Key="@pick.Key" Alt="@pick.Title" />
+            <strong>@pick.Title</strong>
+            <span>@pick.Summary</span>
+            <span class="more">@(pick.Related?.Text ?? "자세히") ›</span>
+        </a>
+    </section>
+
+    @if (links.Count > 0)
+    {
+        <section class="card">
+            <h2>@branch?.Name 지사 소식</h2>
+            <div class="links">@foreach (var l in links) { <a class="linkbtn @l.Kind.ToString().ToLowerInvariant()" href="@l.Url" target="_blank" rel="noopener noreferrer">@LinkRules.KindName(l.Kind) · @l.Title</a> }</div>
+        </section>
+    }
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "k")] private string? K { get; set; }
+    private Principle pick => RiderPrinciples.Find(K) ?? RiderPrinciples.All[0];
+    private Actor? actor;
+    private BranchServices.RiderWeek? week;
+    private List<GiftSend> gifts = [];
+    private List<BranchLink> links = [];
+    private List<BranchNotice> notices = [];
+    private BranchLink? chat;
+    private BranchOffice? branch;
+    private bool giftConsent;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = ActorAccessor.From(Http?.User);
+        if (actor?.RiderId is not { } rid) return;
+        week = await S.MyWeekAsync(actor);
+        gifts = await S.MyGiftsAsync(actor);
+        giftConsent = await S.HasConsentAsync(rid, ConsentKind.GiftReceive);
+        branch = await S.MyBranchAsync(actor);
+        if (branch is not null)
+        {
+            var all = await S.MemberLinksAsync(actor, branch.Id);
+            chat = all.FirstOrDefault(l => l.Kind == LinkKind.KakaoChat);
+            links = all.Where(l => LinkRules.IsPublic(l.Kind)).ToList();
+            notices = await S.NoticesAsync(actor, branch.Id, 5);
+        }
+    }
+
+    private static string Pct(int v, int of) => (of <= 0 ? 0 : Math.Min(100, v * 100.0 / of)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+}

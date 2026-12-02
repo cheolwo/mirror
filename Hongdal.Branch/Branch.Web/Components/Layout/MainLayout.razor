@@ -1,0 +1,47 @@
+@inherits LayoutComponentBase
+@inject BranchServices S
+<div class="shell @(theme?.Css)">
+    <header class="top">
+        <a class="brand" href="/">홍달</a>
+        <AuthorizeView>
+            <Authorized>
+                <nav class="nav @(ActorAccessor.From(context.User)?.Role == Role.Rider ? "" : "mgr")">
+                    @{ var a = ActorAccessor.From(context.User); }
+                    @if (a?.Role == Role.Rider)
+                    {
+                        <ShapeNav />
+                    }
+                    else
+                    {
+                        <NavLink href="/admin" Match="NavLinkMatch.All">관리</NavLink>
+                        <NavLink href="/manager/calendar">달력</NavLink>
+                        <NavLink href="/area">시간대별 동네</NavLink>
+                        <NavLink href="/manager/talk">소통</NavLink>
+                        <NavLink href="/manager/join">가입 신청</NavLink>
+                        <NavLink href="/manager/roster">기사 명부</NavLink>
+                        <NavLink href="/manager/riders">기사 확인</NavLink>
+                        <NavLink href="/manager/settlement">주정산</NavLink>
+                        <NavLink href="/manager/gifts">응원 선물</NavLink>
+                        <NavLink href="/manager/links">지사 링크</NavLink>
+                        <NavLink href="/money" Match="NavLinkMatch.All">지사 셈</NavLink>
+                        <NavLink href="/money/riders">기사별 셈</NavLink>
+                        @if (a?.Role == Role.Owner) { <NavLink href="/admin/capital">자본금</NavLink><NavLink href="/owner">대표</NavLink> }
+                    }
+                </nav>
+                <span class="who">@context.User.Identity?.Name</span>
+                <form method="post" action="/account/logout" class="inline"><AntiforgeryToken /><button class="link">나가기</button></form>
+            </Authorized>
+        </AuthorizeView>
+    </header>
+    <main class="page"><AuthorizeView Roles="Rider"><Authorized><PrincipleNote /></Authorized></AuthorizeView>@Body</main>
+    <AuthorizeView Roles="Manager,Owner"><Authorized><ManagerTabs /></Authorized></AuthorizeView>
+    <footer class="foot">홍달 · 기사님은 각자 사장님(위탁) · 위치는 모으지 않습니다</footer>
+</div>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private BranchServices.MyTheme? theme;
+    protected override async Task OnInitializedAsync()
+    {
+        if (ActorAccessor.From(Http?.User) is { } a) theme = await S.ThemeOfAsync(a.UserId);
+    }
+}

@@ -1,0 +1,70 @@
+@page "/manager/settlement"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+<PageTitle>홍달 · 주정산</PageTitle>
+@if (branch is not null)
+{
+    <h1>주정산 <small class="sub">@branch.Name 지사 · @MissionWeek.Label(week)</small></h1>
+    <p class="sub">① 만들기(배달료 + 홍달 미션 보너스 − 공제 − 원천세) → ② 확인 · 승인 → ③ 은행 대량이체 파일 내려받기 → 은행에서 이체(비밀번호 · OTP는 직접). 배민 정산서가 오면 배달료 · 보험료를 정산서 값으로 바꿉니다 <span class="chip warn">지금은 배달 기록 기준 · 확인 필요</span></p>
+    @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+    <div class="row gap wrap">
+        @for (var k = 4; k >= 1; k--) { var kk = k; <a class="chip @(W == kk ? "ok" : "")" href="/manager/settlement?w=@kk">@(kk == 1 ? "지난주" : $"{kk}주 전")</a> }
+    </div>
+    <section class="card">
+        <div class="row gap wrap">
+            <form method="post" @formname="build" @onsubmit="Noop" class="inline"><AntiforgeryToken /><input type="hidden" name="op" value="build" /><button class="btn small">① 정산 만들기 · 다시 셈</button></form>
+            <form method="post" @formname="ok" @onsubmit="Noop" class="inline" hidden="@(!lines.Any(l => l.Status == SettlementStatus.Draft))"><AntiforgeryToken /><input type="hidden" name="op" value="approve" /><button class="btn small red">② 승인(@lines.Count(l => l.Status == SettlementStatus.Draft)명)</button></form>
+            @if (lines.Any(l => l.Status != SettlementStatus.Draft)) { <a class="btn small ghost" href="/manager/settlement/transfer.csv?b=@branch.Id&w=@Kst.ToKst(week).ToString("yyyy-MM-dd")">③ 이체 파일 받기</a> }
+        </div>
+        <table class="tbl stack">
+            <thead><tr><th>기사</th><th class="num">건수</th><th class="num">배달료</th><th class="num">미션 보너스</th><th class="num">공제</th><th class="num">원천세</th><th class="num">지급</th><th>상태</th></tr></thead>
+            <tbody>
+                @foreach (var l in lines)
+                {
+                    <tr><td data-label="기사" class="head">@Name(l.RiderId)</td><td data-label="건수" class="num">@l.Deliveries</td><td data-label="배달료" class="num">@Mask.Won(l.DeliveryFeeKrw)</td><td data-label="미션 보너스" class="num red">@Mask.Won(l.MissionBonusKrw)</td>
+                        <td data-label="공제" class="num">@Mask.Won(l.InsuranceKrw)</td><td data-label="원천세" class="num">@Mask.Won(l.WithholdingKrw)</td><td data-label="지급" class="num strong">@Mask.Won(l.PayKrw)</td>
+                        <td data-label="상태">@(l.Status switch { SettlementStatus.Draft => "초안", SettlementStatus.Approved => "승인", _ => "이체 파일 만듦" })</td></tr>
+                }
+            </tbody>
+            @if (lines.Count > 0)
+            {
+                <tfoot><tr><td>합계 @(lines.Count)명</td><td class="num">@lines.Sum(l => l.Deliveries)</td><td class="num">@Mask.Won(lines.Sum(l => l.DeliveryFeeKrw))</td><td class="num red">@Mask.Won(lines.Sum(l => l.MissionBonusKrw))</td>
+                    <td class="num">@Mask.Won(lines.Sum(l => l.InsuranceKrw))</td><td class="num">@Mask.Won(lines.Sum(l => l.WithholdingKrw))</td><td class="num strong">@Mask.Won(lines.Sum(l => l.PayKrw))</td><td></td></tr></tfoot>
+            }
+        </table>
+        <p class="sub">원천세 = (배달료 + 보너스) × 3% (10원 미만 버림) + 그 10%. 사업자(세금계산서) 기사님은 0. 다음 달 10일까지 대표가 신고 · 납부.</p>
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "w")] private int W { get; set; } = 1;
+    private BranchOffice? branch;
+    private DateTime week;
+    private List<WeeklySettlement> lines = [];
+    private Dictionary<int, string> names = [];
+    private string? message;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        branch = await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        W = Math.Clamp(W, 1, 26);
+        week = MissionWeek.StartUtc(DateTime.UtcNow).AddDays(-7 * W);
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            try
+            {
+                if (Http!.Request.Form["op"] == "build") { await S.BuildSettlementAsync(actor, branch.Id, week); message = "정산을 만들었어요. 확인한 뒤 승인해 주세요."; }
+                else if (Http.Request.Form["op"] == "approve") { await S.ApproveSettlementAsync(actor, branch.Id, week); message = "승인했어요. 이체 파일을 받아 은행에서 이체해 주세요."; }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+        }
+        lines = await S.SettlementWeekAsync(actor, branch.Id, week);
+        names = (await S.RosterAsync(actor, branch.Id)).ToDictionary(r => r.Rider.Id, r => r.Rider.DisplayName);
+    }
+    private string Name(int id) => names.GetValueOrDefault(id, $"기사 {id}");
+    private Task Noop() => Task.CompletedTask;
+}

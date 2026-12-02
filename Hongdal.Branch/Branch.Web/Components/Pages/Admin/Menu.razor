@@ -1,0 +1,21 @@
+@page "/admin/menu"
+@attribute [Authorize(Roles = "Manager,Owner")]
+<PageTitle>홍달 · 더보기</PageTitle>
+<h1>더보기</h1>
+<section class="card menu">
+    <a href="/manager/deliveries">배달 기록 올리기 <small>배민 엑셀 · CSV → 기사별 건수 · 배달료</small></a>
+    <a href="/manager/settlement">주정산 <small>만들기 · 승인 · 이체 파일</small></a>
+    <a href="/manager/join">가입 신청 <small>서류 보고 받기 · 돌려보내기</small></a>
+    <a href="/manager/riders">기사 확인 <small>면허 · 보험 · 외국인</small></a>
+    <a href="/money">지사 셈 <small>관리비 ↔ 미션 보너스 · 규칙</small></a>
+    <a href="/money/riders">기사별 셈 <small>누가 수수료로 이득 · 손해</small></a>
+    <a href="/manager/gifts">응원 선물 <small>커피 보내기 · 예산</small></a>
+    <a href="/manager/guide">기사님 첫 안내 <small>가입 QR · 홈 화면에 추가 · 인쇄</small></a>
+    <a href="/privacy">개인정보 처리방침 <small>기사님께 보이는 문서(초안)</small></a>
+    <a href="/manager/links">지사 링크 <small>유튜브 · 인스타 · 단톡 · 디스코드</small></a>
+    <a href="/area">시간대별 동네 <small>동별 사람 수</small></a>
+    <AuthorizeView Roles="Owner"><Authorized>
+        <a href="/admin/capital">자본금 장부 <small>투입 · 자부담 · 멈춤선</small></a>
+        <a href="/owner">대표 <small>지사별 응원 예산</small></a>
+    </Authorized></AuthorizeView>
+</section>

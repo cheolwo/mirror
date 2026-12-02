@@ -1,0 +1,98 @@
+@page "/manager/links"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+@inject PeakCheerAdmin Peak
+<PageTitle>홍달 · 지사 링크</PageTitle>
+@if (branch is not null)
+{
+    <h1>지사 링크 <small class="sub">@branch.Name 지사</small></h1>
+    <p class="sub">유튜브 · 인스타그램 · 틱톡 주소를 걸면 기사님 화면과 <a href="/b/@branch.Number" target="_blank">공개 지사 페이지(/b/@branch.Number)</a>에 보여요. 홍보 스티커 QR에는 공개 페이지 주소를 넣으면 됩니다.</p>
+    <section class="card">
+        <form method="post" @formname="add" @onsubmit="Add" class="form">
+            <AntiforgeryToken />
+            <label>종류
+                <select name="Input.Kind">
+                    <option value="1">유튜브</option><option value="2">인스타그램</option><option value="3">틱톡</option><option value="4">기사님 단톡(open.kakao.com · 공개 페이지엔 안 보임)</option><option value="5">동네 디스코드 방(discord.gg · 기사님 □ 내 동네에만)</option><option value="9">그 밖(https)</option>
+                </select>
+            </label>
+            <label>주소 <input name="Input.Url" maxlength="300" placeholder="https://www.youtube.com/@@..." required /></label>
+            <label>이름 <input name="Input.Title" maxlength="40" placeholder="중랑지사 배달쇼츠" /></label>
+            <button class="btn">더하기</button>
+        </form>
+        @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+    </section>
+    <section class="card">
+        <h2>피크 응원 <small class="sub">디스코드 웹훅 · 매일 10:55 · 16:55</small></h2>
+        <p class="sub">지사 디스코드 방 설정 → 연동 → 웹후크 → 「새 웹후크」 → 「웹후크 URL 복사」한 주소를 넣으면, 점심 · 저녁 피크 5분 전에 안전운전 응원 한 줄이 올라가요. 이름 · 건수 · 위치는 넣지 않아요. 이 앱(PC)이 켜져 있을 때만 보내요.</p>
+        <form method="post" @formname="peak" @onsubmit="Noop" class="vform">
+            <AntiforgeryToken />
+            <label>웹훅 주소 @(peak?.HasWebhook == true ? "(넣어 둠 — 바꿀 때만 새로)" : "") <input name="Webhook" maxlength="300" autocomplete="off" placeholder="https://discord.com/api/webhooks/…" /></label>
+            <label class="check"><input type="checkbox" name="On" value="true" checked="@(peak?.On == true)" /> 피크 응원 켜기</label>
+            <div class="row gap"><button class="btn" name="op" value="save">저장</button>@if (peak?.HasWebhook == true) { <button class="btn ghost" name="op" value="test">시험 한 번 보내기</button> }</div>
+            @if (peak?.LastSlot is { } ls) { <p class="sub">마지막으로 보낸 때: @ls.Replace("-11", " 11시 전").Replace("-17", " 17시 전")</p> }
+        </form>
+    </section>
+    <section class="card">
+        <h2>걸린 링크 @(links.Count)개</h2>
+        @if (links.Count == 0) { <p class="sub">아직 없어요.</p> }
+        <form method="post" @formname="rmlinks" @onsubmit="Noop"><AntiforgeryToken />
+        <ul class="list">
+            @foreach (var l in links)
+            {
+                <li>
+                    <a class="linkbtn @l.Kind.ToString().ToLowerInvariant()" href="@l.Url" target="_blank" rel="noopener noreferrer">@LinkRules.KindName(l.Kind) · @l.Title</a>
+                    <span class="sub ellipsis">@l.Url</span>
+                    <button class="btn small ghost" name="RemoveId" value="@l.Id">빼기</button>
+                </li>
+            }
+        </ul>
+        </form>
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromForm(FormName = "add")] private LinkInput? Input { get; set; }
+    public sealed class LinkInput { public LinkKind Kind { get; set; } public string? Url { get; set; } public string? Title { get; set; } }
+    private Actor? actor;
+    private BranchOffice? branch;
+    private List<BranchLink> links = [];
+    private string? message;
+    private PeakCheerAdmin.Status? peak;
+    private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        branch = await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        if (HttpMethods.IsPost(Http?.Request.Method ?? ""))
+        {
+            var form = Http!.Request.Form;
+            if (form["op"] == "save" || form["op"] == "test")
+            {
+                try
+                {
+                    if (form["op"] == "save") { await Peak.SetAsync(actor, branch.Id, form["Webhook"], form["On"] == "true"); message = "피크 응원 설정을 저장했어요."; }
+                    else { var ok = await Peak.TestAsync(actor, branch.Id); (message, error) = ok ? ("디스코드 방에 시험 메시지를 보냈어요.", false) : ("보내지 못했어요 — 웹훅 주소나 인터넷 연결을 확인해 주세요.", true); }
+                }
+                catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+            }
+            else if (int.TryParse(form["RemoveId"], out var rid))
+            {
+                try { await S.RemoveLinkAsync(actor, rid); message = "뺐어요."; }
+                catch (ScopeViolationException e) { message = e.Message; error = true; }
+            }
+            else if (Input is not null)
+            {
+                var problem = await S.AddLinkAsync(actor, branch.Id, Input.Kind, Input.Url, Input.Title);
+                (message, error) = problem is null ? ("걸었어요.", false) : (problem, true);
+            }
+        }
+        links = await S.LinksAsync(actor, branch.Id);
+        peak = await Peak.StatusAsync(actor, branch.Id);
+    }
+
+    private Task Add() => Task.CompletedTask;
+    private Task Noop() => Task.CompletedTask;
+}

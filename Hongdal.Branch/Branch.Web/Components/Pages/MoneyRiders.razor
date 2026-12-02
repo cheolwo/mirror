@@ -1,0 +1,78 @@
+@page "/money/riders"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+<PageTitle>홍달 · 기사별 셈</PageTitle>
+<h1>기사별 셈 <small class="sub">기사님 한 분이 지사 수수료 셈에 더한 것 · 뺀 것</small></h1>
+<p class="sub">만든 관리비 = 건수 × (기본 관리비 + 등급 보너스). 지사 전체가 주 목표 물량을 넘으면 넘은 만큼 모두 같은 비율로 깎습니다(목표 초과분엔 관리비가 없음). 미션 보너스 = 기준 건수를 넘긴 건 × 건당 보너스.
+    <strong>경영 판단용입니다 — 기사님 평가 · 제재 · 배차 지시에 쓰지 않고, 기사님 화면에는 보이지 않습니다.</strong></p>
+
+@if (week is not null && branch is not null)
+{
+    <section class="card">
+        <div class="row between wrap">
+            <h2>@(branch.Number)호 @branch.Name · @MissionWeek.Label(week.WeekStartUtc) @if (W == 0) { <span class="chip">이번 주 · 지금까지</span> }</h2>
+            <span>
+                @for (var k = 4; k >= 0; k--) { var kk = k; <a class="chip @(W == kk ? "ok" : "")" href="@Link(kk, G)">@(kk == 0 ? "이번 주" : kk == 1 ? "지난주" : $"{kk}주 전")</a> }
+            </span>
+        </div>
+        <div class="row gap wrap">
+            <span class="sub">등급으로 보기(건당 등급 보너스):</span>
+            @foreach (var (g, name) in Grades) { var gg = g; <a class="chip @(Unit == baseUnit + gg ? "ok" : "")" href="@Link(W, gg)">@name +@gg</a> }
+            @if (G is not null) { <a class="chip" href="@Link(W, null)">설정값으로</a> }
+        </div>
+        <section class="row gap wrap stats">
+            <div><span class="sub">건당 관리비</span><b>@Mask.Won(week.UnitKrw)</b></div>
+            <div><span class="sub">1인 본전</span><b>@(week.BreakEven is { } be ? $"주 {be}건" : "없음(늘 이득)")</b></div>
+            <div><span class="sub">지사 처리 / 목표</span><b>@week.TotalOrders.ToString("N0") / @(week.TargetOrders > 0 ? week.TargetOrders.ToString("N0") : "모름")</b></div>
+            <div><span class="sub">관리비 − 보너스</span><b class="@(week.NetKrw < 0 ? "red" : "")">@Mask.Won(week.NetKrw)</b></div>
+        </section>
+        @if (week.OverTargetOrders > 0) { <p class="chip warn">목표보다 @(week.OverTargetOrders.ToString("N0"))건 더 처리 — 그만큼은 관리비가 없어 모두의 만든 관리비를 @((week.FeeRatio * 100).ToString("0"))%로 깎았어요. 이 상태가 이어지면 세트 증설 신청을 볼 때예요.</p> }
+        <table class="tbl">
+            <thead><tr><th>기사</th><th class="num">주 건수</th><th>본전까지</th><th class="num">만든 관리비</th><th class="num">미션 보너스</th><th class="num">지사 손익</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in week.Rows)
+                {
+                    <tr>
+                        <td>@r.Name</td>
+                        <td class="num">@r.Completed</td>
+                        <td><span class="ratio"><i class="@(r.Band == ProfitBand.Loss ? "over" : r.Band == ProfitBand.Near ? "caution" : "safe")" style="width:@Bar(r.Completed)%"></i></span></td>
+                        <td class="num">@Mask.Won(r.FeeKrw)</td>
+                        <td class="num red">@Mask.Won(r.BonusKrw)</td>
+                        <td class="num strong @(r.NetKrw < 0 ? "red" : "")">@Mask.Won(r.NetKrw)</td>
+                        <td>@(r.Band switch { ProfitBand.Gain => Chip("이득", "ok"), ProfitBand.Near => Chip("본전 근처", "warn"), _ => Chip("손해", "bad") })</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot><tr><td>합계 @(week.Rows.Count)명</td><td class="num">@week.TotalOrders.ToString("N0")</td><td></td><td class="num">@Mask.Won(week.FeeKrw)</td><td class="num red">@Mask.Won(week.BonusKrw)</td><td class="num strong @(week.NetKrw < 0 ? "red" : "")">@Mask.Won(week.NetKrw)</td><td></td></tr></tfoot>
+        </table>
+        <p class="sub">이득 @week.Rows.Count(r => r.Band == ProfitBand.Gain)명 · 본전 근처 @week.Rows.Count(r => r.Band == ProfitBand.Near)명 · 손해 @week.Rows.Count(r => r.Band == ProfitBand.Loss)명.
+            막대는 본전 건수까지의 거리(끝 = 본전). 많이 타는 분이 손해로 보이는 건 미션 약속 때문이고, 등급이 오르면 본전이 뒤로 밀립니다 — 위 등급 칩으로 바꿔 보세요.</p>
+    </section>
+}
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "w")] private int W { get; set; } = 1;
+    [SupplyParameterFromQuery(Name = "g")] private int? G { get; set; }
+    private static readonly (int, string)[] Grades = [(0, "브론즈"), (150, "실버?"), (250, "골드?"), (350, "다이아(예시)")];
+    private BranchOffice? branch;
+    private RiderProfitWeek? week;
+    private int baseUnit;
+    private int Unit => week?.UnitKrw ?? 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        branch = actor.IsOwner ? (await S.BranchesAsync(actor)).FirstOrDefault(b => b.Status == BranchStatus.Open) : await S.MyBranchAsync(actor);
+        if (branch is null) return;
+        W = Math.Clamp(W, 0, 26);
+        var fee = await S.FeeRuleAsync(branch.Id);
+        baseUnit = fee?.Kind == FeeKind.PerDelivery ? fee.PerDeliveryKrw : 0;
+        week = await S.RiderProfitAsync(actor, branch.Id, W, G);
+    }
+
+    private static string Link(int w, int? g) => g is null ? $"/money/riders?w={w}" : $"/money/riders?w={w}&g={g}";
+    private string Bar(int completed) => week?.BreakEven is { } be && be > 0
+        ? Math.Min(100, completed * 100.0 / be).ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "0";
+    private static RenderFragment Chip(string text, string cls) => @<span class="chip @cls">@text</span>;
+}

@@ -1,0 +1,81 @@
+@page "/manager/rider/{Id:int}"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BranchServices S
+@* 기사 카드 — 닉네임으로 실명 · 연락처 · 계좌 확인(사용자 12-01 21:48). 볼 때마다 기록이 남음. *@
+<PageTitle>홍달 · 기사 카드</PageTitle>
+<div class="subhead"><a href="/manager/roster" class="back" aria-label="명부로">‹</a><h1>기사 카드</h1></div>
+@if (message is not null) { <p class="chip @(error ? "bad" : "ok")">@message</p> }
+@if (card is not null)
+{
+    <section class="card">
+        <p class="sub">닉네임</p>
+        <p class="money">@(card.Rider.Nickname ?? "아직 없음")</p>
+        <ul class="list kv">
+            <li><span class="sub">실명</span><span>@card.Name</span></li>
+            <li><span class="sub">휴대폰</span><span><a href="tel:@card.Phone">@PhoneFmt(card.Phone)</a></span></li>
+            <li><span class="sub">지금 소속</span><span>@(card.CurrentBranch ?? "-") 지사 <small class="sub">(원래 @(card.HomeBranch ?? "-"))</small></span></li>
+            <li><span class="sub">배민커넥트 아이디</span><span>@(card.Rider.BaeminConnectId ?? "-")</span></li>
+            <li><span class="sub">소득 신고</span><span>@(card.Rider.IncomeType switch { IncomeType.Withholding33 => "원천세 3.3%", IncomeType.BusinessInvoice => "사업자 · 세금계산서", _ => "확인 전" })</span></li>
+            <li><span class="sub">정산 방식</span><span>@(card.Rider.PayCycle == PayCycle.Daily ? "일정산 희망" : "주정산")</span></li>
+            <li><span class="sub">정산 계좌</span><span>@(account ?? (card.AccountLast4 is null ? "없음" : $"{card.Bank} ****{card.AccountLast4}"))</span></li>
+        </ul>
+        @if (card.AccountLast4 is not null && account is null)
+        {
+            <form method="post" @formname="reveal" @onsubmit="Noop"><AntiforgeryToken /><button class="btn small ghost" name="op" value="reveal">계좌번호 전체 보기</button></form>
+        }
+        else { <form method="post" @formname="reveal" @onsubmit="Noop" hidden><AntiforgeryToken /></form> }
+        <p class="sub">이 화면과 계좌번호 보기는 누가 언제 봤는지 기록이 남아요. 정산 · 연락 말고는 쓰지 말아 주세요.</p>
+    </section>
+    <section class="card">
+        <h2>단톡 · 디스코드 이름</h2>
+        @if (card.Rider.NickMismatchAtUtc is not null)
+        {
+            <p class="chip warn">@(card.Rider.NickMismatchWhere) 이름 다름 — 날마다 아침 10시 앱 알림 중</p>
+            <form method="post" @formname="nickflag" @onsubmit="Noop"><AntiforgeryToken /><button class="btn small ghost" name="op" value="nickoff">맞음으로 바꾸기(알림 끄기)</button></form>
+        }
+        else if (card.Rider.Nickname is null)
+        {
+            <p class="sub">기사님이 아직 앱 닉네임을 안 정했어요. 아침 10시마다 「닉네임을 정해 주세요」 알림이 가고 있어요 — 정하면 여기서 단톡 · 디스코드 이름과 비교할 수 있어요.</p>
+            <form method="post" @formname="nickflag" @onsubmit="Noop" hidden><AntiforgeryToken /></form>
+        }
+        else
+        {
+            <p class="sub">단톡방이나 디스코드에서 앱 닉네임 「@(card.Rider.Nickname ?? "-")」과 다른 이름을 쓰면 눌러 주세요. 막지는 않고, 기사님 앱에 「맞춰 주세요」 알림만 가요.</p>
+            <form method="post" @formname="nickflag" @onsubmit="Noop" class="row gap">
+                <AntiforgeryToken />
+                <select name="where"><option>단톡</option><option>디스코드</option><option value="both">둘 다</option></select>
+                <button class="btn small" name="op" value="nickon">이름 달라요 — 권고 보내기</button>
+            </form>
+        }
+    </section>
+}
+@code {
+    [Parameter] public int Id { get; set; }
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private BranchServices.RiderCard? card;
+    private string? account;
+    private string? message;
+    private bool error;
+    private Task Noop() => Task.CompletedTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        try
+        {
+            card = await S.RiderCardAsync(actor, Id);
+            var op = HttpMethods.IsPost(Http?.Request.Method ?? "") ? Http!.Request.Form["op"].ToString() : "";
+            if (op == "reveal") account = await S.RevealAccountAsync(actor, Id);
+            if (op is "nickon" or "nickoff")
+            {
+                await S.FlagNickMismatchAsync(actor, Id, Http!.Request.Form["where"], op == "nickon");
+                message = op == "nickon" ? "기사님 앱에 알림을 보냈어요. 맞출 때까지 아침마다 한 번씩 다시 떠요." : "알림을 껐어요.";
+                card = await S.RiderCardAsync(actor, Id);
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+    }
+
+    private static string PhoneFmt(string p) => p.Length == 11 ? $"{p[..3]}-{p[3..7]}-{p[7..]}" : p;
+}

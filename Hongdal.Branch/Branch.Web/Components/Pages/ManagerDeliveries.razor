@@ -1,0 +1,144 @@
+@page "/manager/deliveries"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject DeliveryImporter Imp
+@inject BranchServices S
+@* 배달 기록 올리기(12-02) — 배민 협력사 엑셀 · CSV → 열 맞추기 → 미리 보기 → 올리기 → (필요하면) 되돌리기 *@
+<PageTitle>홍달 · 배달 기록 올리기</PageTitle>
+<div class="subhead"><a href="/admin/menu" class="back" aria-label="더보기로">‹</a><h1>배달 기록 올리기</h1></div>
+<p class="sub">배민 협력사 화면에서 받은 배달 내역 파일(엑셀 · CSV)을 올리면 기사별 건수 · 배달료가 들어가요. 주정산 · 주 100건 미션 · 기사별 셈이 이 기록으로 돌아가요. 손님 주소 · 전화 · 메뉴 열은 읽지 않아요.</p>
+@if (message is not null) { <p class="chip @(error ? "bad" : "ok")">@message</p> }
+
+@* ① 파일 올리기 *@
+<form method="post" @formname="upload" @onsubmit="Noop" enctype="multipart/form-data" class="card vform" hidden="@(staged is not null)">
+    <AntiforgeryToken /><input type="hidden" name="op" value="upload" /><input type="hidden" name="b" value="@branchId" />
+    <h2>① 파일 고르기</h2>
+    <label>배달 내역 파일 <input type="file" name="File" accept=".xlsx,.xls,.csv" required /></label>
+    <button class="btn red block">올려서 열 맞추기</button>
+    <p class="sub">처음 한 번만 「어느 열이 무엇인지」 맞추면, 다음부터 같은 양식은 자동으로 맞춰져요.</p>
+</form>
+
+@* ② 열 맞추기 · 미리 보기 · 올리기 *@
+<form method="post" @formname="map" @onsubmit="Noop" class="vform" hidden="@(staged is null)">
+    <AntiforgeryToken /><input type="hidden" name="b" value="@branchId" /><input type="hidden" name="Token" value="@staged?.Token" />
+    @if (staged is not null)
+    {
+        var m = staged.Mapping;
+        <section class="card">
+            <h2>② 열 맞추기 <small class="sub">@staged.FileName · @(staged.Rows)줄</small></h2>
+            @if (staged.AlreadyAtUtc is { } at) { <p class="chip warn">이 파일은 @Kst.ToKst(at).ToString("MM.dd HH:mm")에 이미 올렸어요 — 다시 올려도 겹치는 배달은 빼고 넣어요</p> }
+            <div class="sample"><table class="tbl"><thead><tr>@for (var i = 0; i < staged.Header.Length; i++) { <th>@(i + 1). @staged.Header[i]</th> }</tr></thead>
+                <tbody>@foreach (var r in staged.Sample) { <tr>@foreach (var c in r) { <td>@c</td> }</tr> }</tbody></table></div>
+            <label>기사(꼭) @ColSelect("Rider", m.RiderCol, false)</label>
+            <label>기사 찾는 기준
+                <select name="Key"><option value="1" selected="@(m.Key == RiderKey.BaeminId)">배민커넥트 아이디</option><option value="2" selected="@(m.Key == RiderKey.Name)">실명</option></select></label>
+            <label>배달 완료 시각(꼭) @ColSelect("Time", m.TimeCol, false)</label>
+            <label>배달료(꼭) @ColSelect("Fee", m.FeeCol, false)</label>
+            <label>가게 이름 @ColSelect("Store", m.StoreCol, true)</label>
+            <label>상태(「취소」면 빼고 셈) @ColSelect("Status", m.StatusCol, true)</label>
+            <label>건수(한 줄이 여러 건 합계일 때) @ColSelect("Count", m.CountCol, true)</label>
+            <label>주문 · 배달 번호(겹침 막기) @ColSelect("Ext", m.ExternalCol, true)</label>
+            <div class="row gap wrap">
+                <button class="btn" name="op" value="preview">③ 미리 보기</button>
+                <button class="btn ghost" name="op" value="cancel" formnovalidate>그만두기</button>
+            </div>
+        </section>
+    }
+    @if (plan is not null)
+    {
+        <section class="card">
+            <h2>③ 미리 보기</h2>
+            <ul class="list kv">
+                <li><span class="sub">파일 줄</span><span>@(plan.Rows)줄</span></li>
+                <li><span class="sub">넣을 배달</span><span><b>@(plan.Ready)건</b> · 배달료 @Mask.Won(plan.FeeKrw)</span></li>
+                <li><span class="sub">기간</span><span>@(plan.FromKst?.ToString("MM.dd HH:mm") ?? "-") ~ @(plan.ToKst?.ToString("MM.dd HH:mm") ?? "-")</span></li>
+                @if (plan.Duplicates > 0) { <li><span class="sub">이미 있어서 뺌</span><span>@(plan.Duplicates)건</span></li> }
+            </ul>
+            @if (plan.Riders.Count > 0)
+            {
+                <ul class="list rows">@foreach (var r in plan.Riders) { <li><span>@r.Label</span><span>@(r.Count)건 · @Mask.Won(r.FeeKrw)</span></li> }</ul>
+            }
+            @if (plan.Unmatched.Count > 0)
+            {
+                <p class="chip warn">못 찾은 기사 @(plan.Unmatched.Count)명 — 이 줄들은 빼고 넣어요. 명부의 배민커넥트 아이디(또는 실명)를 확인해 주세요.</p>
+                <ul class="list rows">@foreach (var (k, n) in plan.Unmatched.Take(10)) { <li><span>@k</span><span>@(n)줄</span></li> }</ul>
+            }
+            @if (plan.Bad.Count > 0)
+            {
+                <p class="chip warn">읽지 못한 줄 @(plan.Bad.Count)개(앞 20개)</p>
+                <ul class="list rows">@foreach (var (line, why) in plan.Bad) { <li><span>@(line)번째 줄</span><span class="sub">@why</span></li> }</ul>
+            }
+            <button class="btn red block" name="op" value="commit" disabled="@(plan.Ready == 0)">④ @(plan.Ready)건 올리기</button>
+        </section>
+    }
+</form>
+
+@* 지난 올리기 · 되돌리기 *@
+<form method="post" @formname="undo" @onsubmit="Noop" class="card" hidden="@(imports.Count == 0)">
+    <AntiforgeryToken /><input type="hidden" name="b" value="@branchId" />
+    <h2>올린 기록</h2>
+    <ul class="list rows">
+        @foreach (var i in imports)
+        {
+            <li>
+                <div><b>@i.FileName</b><br /><small class="sub">@Kst.ToKst(i.AtUtc).ToString("MM.dd HH:mm") · @(i.Added)건 넣음@(i.Skipped > 0 ? $" · {i.Skipped}줄 뺌" : "") · @(i.FromUtc is { } f ? Kst.ToKst(f).ToString("MM.dd") : "")~@(i.ToUtc is { } t ? Kst.ToKst(t).ToString("MM.dd") : "")</small></div>
+                @if (i.UndoneAtUtc is not null) { <span class="chip">되돌림</span> } else { <button class="btn small ghost" name="Undo" value="@i.Id">되돌리기</button> }
+            </li>
+        }
+    </ul>
+    <p class="sub">잘못 올렸으면 되돌리기로 그 파일에서 넣은 배달만 지워요. 그 주 정산을 승인한 뒤에는 되돌릴 수 없어요.</p>
+</form>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "b")] private int? B { get; set; }
+    private int branchId;
+    private DeliveryImporter.Staged? staged;
+    private DeliveryImporter.Plan? plan;
+    private List<DeliveryImport> imports = [];
+    private string? message;
+    private bool error;
+    private Task Noop() => Task.CompletedTask;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        var isPost = HttpMethods.IsPost(Http?.Request.Method ?? "");
+        var f = isPost ? Http!.Request.Form : null;
+        branchId = actor.Role == Role.Manager ? actor.BranchId ?? 0 : (int.TryParse(f?["b"], out var fb) ? fb : B ?? 1);
+        try
+        {
+            if (f is not null)
+            {
+                var op = f["op"].ToString();
+                if (op == "upload" && f.Files["File"] is { Length: > 0 } file)
+                {
+                    using var ms = new MemoryStream();
+                    await file.CopyToAsync(ms);
+                    staged = await Imp.StageAsync(actor, branchId, file.FileName, ms.ToArray());
+                }
+                else if (f["Undo"].ToString() is { Length: > 0 } undo && long.TryParse(undo, out var id))
+                {
+                    var n = await Imp.UndoAsync(actor, id);
+                    message = $"되돌렸어요 — 배달 {n}건을 지웠어요.";
+                }
+                else if (op is "preview" or "commit" or "cancel")
+                {
+                    var token = f["Token"].ToString();
+                    var m = new ImportMapping(Col(f["Rider"]), f["Key"] == "2" ? RiderKey.Name : RiderKey.BaeminId, Col(f["Time"]), Col(f["Fee"]), Col(f["Store"]), Col(f["Status"]), Col(f["Count"]), Col(f["Ext"]));
+                    if (op == "cancel") { Imp.Discard(token); message = "그만뒀어요. 올린 파일은 지웠어요."; }
+                    else if (op == "preview") { staged = await Imp.PeekAsync(actor, branchId, token, m); plan = await Imp.PreviewAsync(actor, branchId, token, m); }
+                    else { var done = await Imp.CommitAsync(actor, branchId, token, m); message = $"배달 {done.Added}건을 넣었어요. 주정산에서 확인하세요."; }
+                }
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { message = e.Message; error = true; }
+        imports = await Imp.ImportsAsync(actor, branchId);
+    }
+
+    private static int Col(Microsoft.Extensions.Primitives.StringValues v) => int.TryParse(v, out var n) ? n : -1;
+
+    private RenderFragment ColSelect(string name, int selected, bool optional) => @<select name="@name">
+        @if (optional) { <option value="-1" selected="@(selected < 0)">없음</option> }
+        @for (var i = 0; i < staged!.Header.Length; i++) { var col = i; if (TableReader.IsCustomerColumn(staged.Header[col])) continue; <option value="@col" selected="@(col == selected)">@(col + 1). @staged.Header[col]</option> }
+    </select>;
+}
