@@ -277,3 +277,10 @@ button.del { flex:none; color:#94A3B8; }
 .sticker-row img { width:96px; height:96px; object-fit:cover; border-radius:10px; border:1px solid var(--line); background:#eee; }
 .sticker-row select { margin:6px 0; max-width:100%; }
 .chip.sticker { background:#FFF1F1; color:#B42323; border-color:#F3C4C4; }
+
+/* 공개 소개 페이지(12-02) */
+.intro .intro-logo { width:112px; height:112px; border-radius:24px; display:block; margin:8px auto 4px; }
+.intro h1 { font-size:34px; margin:6px 0 0; }
+.linkbtn.kakao { background:#FEE500; color:#191600; }
+ul.plain { padding-left:18px; line-height:1.7; }
+.sub.small, .small { font-size:13px; }

@@ -92,8 +92,26 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<BranchDbContext>();
     db.Database.EnsureCreated();                                   // 마이그레이션은 운영 DB를 정한 뒤
+    var linksFile = Path.Combine(app.Environment.ContentRootPath, "App_Data", "real-links.txt");
     if (app.Environment.IsDevelopment())
-        DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<FieldProtector>(), TimeProvider.System, Path.Combine(app.Environment.ContentRootPath, "App_Data", "real-links.txt"));
+        DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<FieldProtector>(), TimeProvider.System, linksFile);
+    else
+        PublicSeed.Run(db, app.Configuration["Branch:LinksFile"] ?? linksFile);   // 빈 운영 DB: 지사 이름 · 놀러오는 방 링크만
+}
+
+// 소개만 여는 단계(Branch:PublicOnly=true): 첫 화면 · 개인정보 처리방침 · 공개 지사 페이지 · 파일만 열고, 가입 · 로그인 · 관리 화면은 닫는다.
+// 기사님 개인정보를 받기 전 준비(표 구조 · 처리방침 빈칸 · 대표 계정)가 끝나면 이 값을 끈다.
+var publicOnly = app.Configuration.GetValue<bool>("Branch:PublicOnly");
+if (publicOnly)
+{
+    app.Use(async (ctx, next) =>
+    {
+        var path = ctx.Request.Path.Value ?? "/";
+        var open = path == "/" || path == "/privacy" || path.StartsWith("/b/") || path == "/not-found" || path == "/Error"
+                   || path.StartsWith("/_framework/") || path.StartsWith("/_content/") || Path.HasExtension(path);
+        if (open) { await next(); return; }
+        ctx.Response.Redirect("/");
+    });
 }
 
 app.UseForwardedHeaders();

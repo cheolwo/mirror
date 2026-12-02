@@ -1,11 +1,65 @@
 @page "/"
-@attribute [Authorize]
 @inject NavigationManager Nav
+@inject BranchServices S
+@* 로그인한 사람은 자기 화면으로, 아닌 사람에게는 공개 소개 페이지(12-02: 영상 → 놀러오는 방 → 지사를 하나씩). *@
+<PageTitle>홍달 · 배민 기사님들이 모이는 곳</PageTitle>
+@if (!signedIn)
+{
+    <section class="card narrow center intro">
+        <img class="intro-logo" src="icon-512.png" alt="홍달 로고: 동그라미(하늘) · 세모(기사님) · 네모(우리 동네)" width="112" height="112" />
+        <h1>홍달</h1>
+        <p class="lead">배민 배달하다 심심할 때 놀러오는 곳</p>
+        <p class="sub">○ 둥근 마음 · △ 기사님 · □ 우리 동네</p>
+    </section>
+
+    <section class="card narrow">
+        <h2>동네별 놀러오는 방</h2>
+        <p class="sub">길 막힘 · 날씨 · 가게 대기 · 오늘 콜 이야기를 편하게 나눠요. 커넥트 · 플러스 · 소속 상관없이 누구나 들어올 수 있어요.</p>
+        @if (rooms.Count == 0)
+        {
+            <p class="chip warn">방 주소를 준비하고 있어요</p>
+        }
+        else
+        {
+            <div class="links col">
+                @foreach (var r in rooms)
+                {
+                    <a class="linkbtn @(r.Kind == LinkKind.Discord ? "discord" : "kakao")" href="@r.Url" target="_blank" rel="noopener noreferrer">
+                        @(r.Kind == LinkKind.Discord ? "디스코드" : "카톡") · @r.Title
+                    </a>
+                }
+            </div>
+        }
+        <p class="sub small">방에는 고객 주소 · 전화번호가 보이는 사진을 올리지 말아 주세요.</p>
+    </section>
+
+    <section class="card narrow">
+        <h2>홍달이 지키는 것</h2>
+        <ul class="plain">
+            <li>기사님은 직원이 아니라 각자 사장님(위탁)이에요. 출근 체크 · 결근 연락 · 제재는 만들지 않아요.</li>
+            <li>위치는 모으지 않아요.</li>
+            <li>돈이 나가는 일은 사람이 확인하고 승인해요.</li>
+        </ul>
+        <h2>앞으로</h2>
+        <p>영상으로 만나고, 놀러오는 방에서 이야기하다가, 지사장을 해 보고 싶은 분이 생기면 그 동네에 지사를 하나씩 열어요. 지금은 준비하는 단계예요.</p>
+    </section>
+
+    <p class="center sub small"><a href="/privacy">개인정보 처리방침</a></p>
+}
 @code {
     [CascadingParameter] private HttpContext? Http { get; set; }
-    protected override void OnInitialized()
+    private bool signedIn;
+    private List<BranchServices.HangoutRoom> rooms = [];
+
+    protected override async Task OnInitializedAsync()
     {
         var a = ActorAccessor.From(Http?.User);
-        Nav.NavigateTo(a?.Role == Role.Rider ? "/rider" : a?.Role is Role.Manager or Role.Owner ? "/admin" : "/login");
+        if (a is not null)
+        {
+            signedIn = true;
+            Nav.NavigateTo(a.Role == Role.Rider ? "/rider" : "/admin");
+            return;
+        }
+        rooms = await S.HangoutRoomsAsync();
     }
 }

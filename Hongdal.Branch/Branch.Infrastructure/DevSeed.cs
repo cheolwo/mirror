@@ -80,7 +80,7 @@ public static class DevSeed
     }
 
     // 줄 꼴: 지사번호|KakaoChat 또는 Discord|제목|순서|주소
-    static void SeedLinks(BranchDbContext db, string? linksFile)
+    internal static void SeedLinks(BranchDbContext db, string? linksFile)
     {
         var rows = linksFile is not null && File.Exists(linksFile)
             ? File.ReadAllLines(linksFile).Where(l => l.Contains('|') && !l.TrimStart().StartsWith('#')).ToArray()

@@ -4,7 +4,15 @@
 
 ## 0. 먼저 정해 둘 것
 - 주소 이름: 예) `hongdal.kr` (연 1~2만 원)
-- 네이버 클라우드 가입 시기: 「1년 무료」는 결제 정보를 넣은 달부터 셈 → 오픈(2027년 6월) 한두 달 전에 가입하면 무료 기간을 오래 씀.
+- 네이버 클라우드 가입 시기: 「1년 무료」는 결제 정보를 넣은 달부터 셈. 12-02에 소개 페이지부터 지금 열기로 정함.
+
+## 0-1. 지금 단계: 소개만 열기 (2026-12-02 결정)
+사용자 결정: 영상 → 놀러오는 방 → 지사를 하나씩. 그래서 **먼저 소개 페이지만** 연다(가입 · 로그인 · 관리 화면은 닫힘, 기사님 개인정보 안 받음).
+- 켜는 값: `Branch__PublicOnly=true`. 빈 DB면 `PublicSeed`가 지사 이름과 놀러오는 방 링크(`Branch__LinksFile`)만 넣는다(계정 없음).
+- 서버 만들기: 네이버 클라우드 콘솔 → Server 생성(Ubuntu 24.04 · Micro · 공인 IP 새로 할당 · ACG에 80 · 443 · 22 허용) → **Init Script**에 `artifacts/local/hongdal-branch-web/서버/ncloud-init-붙여넣기용.sh`(저장소용 `deploy/ncloud-init.sh`에 링크를 채운 것)를 넣는다.
+- 주소를 아직 안 샀으면 `공인IP.sslip.io`로 https가 열린다. 주소를 사면 서버에서 `DOMAIN=hongdal.kr bash ncloud-init.sh`로 다시 돌린다.
+- 확인: 서버에서 `cat /srv/hongdal/OPENED.txt`, 기록은 `/var/log/hongdal-init.log`.
+- 가입을 열 때: 1번 열쇠를 서버의 `/etc/hongdal/secrets.env`에서 꺼내 두 곳에 보관 → 마이그레이션 · 처리방침 빈칸 · 대표 계정 → `Branch__PublicOnly=false`.
 
 ## 1. 개인정보 열쇠 만들기 · 보관 (가장 중요)
 계좌번호 · 실명 · 전화 · 외국인등록번호는 이 열쇠로 잠가서 저장한다.

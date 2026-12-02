@@ -88,6 +88,19 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
     public Task<List<BranchLink>> VisibleLinksAsync(int branchId) =>
         db.BranchLinks.Where(l => l.BranchId == branchId && l.Visible && l.Kind != LinkKind.KakaoChat && l.Kind != LinkKind.Discord).OrderBy(l => l.SortOrder).ThenBy(l => l.Id).ToListAsync();
 
+    // 공개 첫 화면: 동네별 「놀러오는 방」(카톡 오픈채팅 · 디스코드 초대 주소만). 디스코드 채널 주소는 서버 가입이 필요해 빼고 초대 주소만.
+    public sealed record HangoutRoom(string Branch, LinkKind Kind, string Title, string Url);
+    public async Task<List<HangoutRoom>> HangoutRoomsAsync()
+    {
+        var rows = await (from l in db.BranchLinks
+                          join b in db.Branches on l.BranchId equals b.Id
+                          where l.Visible && (l.Kind == LinkKind.KakaoChat || l.Kind == LinkKind.Discord)
+                          orderby b.Number, l.Kind, l.SortOrder, l.Id
+                          select new { b.Name, l.Kind, l.Title, l.Url }).ToListAsync();
+        return rows.Where(r => r.Kind == LinkKind.KakaoChat || r.Url.Contains("discord.gg/"))
+                   .Select(r => new HangoutRoom(r.Name, r.Kind, r.Title, r.Url)).ToList();
+    }
+
     // 소속 기사님 · 지사장용 — 단톡 포함
     public async Task<List<BranchLink>> MemberLinksAsync(Actor actor, int branchId)
     {
