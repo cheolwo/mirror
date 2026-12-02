@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject BranchServices S
+@inject IConfiguration Config
 <div class="shell @(theme?.Css)">
     <header class="top">
         <a class="brand" href="/">홍달</a>
@@ -33,6 +34,10 @@
             </Authorized>
         </AuthorizeView>
     </header>
+    @if (Config.GetValue<bool>("Branch:Demo"))
+    {
+        <div class="demo-bar">시험 화면 · 모두 꾸민 자료예요 · 진짜 이름 · 전화 · 계좌는 넣지 마세요 · 매일 새벽 4시에 처음으로</div>
+    }
     <main class="page"><AuthorizeView Roles="Rider"><Authorized><PrincipleNote /></Authorized></AuthorizeView>@Body</main>
     <AuthorizeView Roles="Manager,Owner"><Authorized><ManagerTabs /></Authorized></AuthorizeView>
     <footer class="foot">홍달 · 기사님은 각자 사장님(위탁) · 위치는 모으지 않습니다</footer>

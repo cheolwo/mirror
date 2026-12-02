@@ -284,3 +284,6 @@ button.del { flex:none; color:#94A3B8; }
 .linkbtn.kakao { background:#FEE500; color:#191600; }
 ul.plain { padding-left:18px; line-height:1.7; }
 .sub.small, .small { font-size:13px; }
+
+/* 시험 화면 띠(Branch:Demo) */
+.demo-bar { background: #FFF4CC; color: #6B4E00; font-size: .85rem; text-align: center; padding: .35rem .75rem; border-bottom: 1px solid #F0D98A; }

@@ -21,6 +21,21 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
 var connection = builder.Configuration.GetConnectionString("Branch") ?? $"Data Source={Path.Combine(appData, "branch-dev.db")}";
+// 시험 자료로 여는 단계(Branch:Demo=true, 12-02 사용자 결정): 진짜 DB 옆 demo 폴더의 시험 DB를 켤 때마다 새로 만든다.
+// 진짜 branch.db는 건드리지 않는다. 시험 계정 바로 들어가기 · 가입 신청 닫힘 · 디스코드 보내기 끔 · 매일 새벽 4시에 처음으로.
+var demo = builder.Configuration.GetValue<bool>("Branch:Demo");
+var uploadsDir = Path.Combine(appData, "uploads");
+if (demo)
+{
+    var realDb = Path.GetFullPath(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connection).DataSource);
+    var demoDir = Path.Combine(Path.GetDirectoryName(realDb)!, "demo");
+    var demoDb = Path.Combine(demoDir, "branch-demo.db");
+    Directory.CreateDirectory(demoDir);
+    foreach (var f in new[] { demoDb, demoDb + "-wal", demoDb + "-shm" }) if (File.Exists(f)) File.Delete(f);
+    uploadsDir = Path.Combine(demoDir, "uploads");
+    if (Directory.Exists(uploadsDir)) Directory.Delete(uploadsDir, true);
+    connection = $"Data Source={demoDb}";
+}
 builder.Services.AddDbContext<BranchDbContext>(o => o.UseSqlite(connection));
 // 매일 백업 — DB 파일 옆 backups 폴더(Branch:BackupDir로 바꿀 수 있음)
 var dbFile = Path.GetFullPath(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(connection).DataSource);
@@ -51,15 +66,17 @@ builder.Services.AddSingleton<IGiftSender, DryRunGiftSender>();      // 카카�
 var pb = builder.Configuration.GetSection("Popbill");
 IAccountNameChecker accountChecker = !string.IsNullOrWhiteSpace(pb["LinkId"]) && !string.IsNullOrWhiteSpace(pb["SecretKey"]) && !string.IsNullOrWhiteSpace(pb["CorpNum"])
     ? new PopbillAccountChecker(pb["LinkId"]!, pb["SecretKey"]!, new string(pb["CorpNum"]!.Where(char.IsDigit).ToArray()), pb.GetValue("IsTest", true))
-    : builder.Environment.IsDevelopment() ? new TestAccountChecker() : new NoAccountChecker();
+    : builder.Environment.IsDevelopment() || demo ? new TestAccountChecker() : new NoAccountChecker();
 builder.Services.AddSingleton(accountChecker);
 builder.Services.AddScoped<BranchServices>();
-builder.Services.AddHttpClient<IDiscordPoster, DiscordPoster>(c => c.Timeout = TimeSpan.FromSeconds(10));
+if (demo) builder.Services.AddSingleton<IDiscordPoster, Hongdal.Branch.Web.NoDiscordPoster>();     // 시험 화면에서는 디스코드로 아무것도 안 보냄
+else builder.Services.AddHttpClient<IDiscordPoster, DiscordPoster>(c => c.Timeout = TimeSpan.FromSeconds(10));
+if (demo) builder.Services.AddHostedService<Hongdal.Branch.Web.DemoResetWorker>();
 builder.Services.AddScoped<PeakCheerAdmin>();
 builder.Services.AddScoped<ManagerCalendar>();
 builder.Services.AddHostedService<Hongdal.Branch.Web.PeakCheerWorker>();
 builder.Services.AddHostedService<Hongdal.Branch.Web.NicknameCheckWorker>();
-builder.Services.AddSingleton(new UploadStore(Path.Combine(appData, "uploads")));     // 가입 서류(암호화) — 저장소에 올리지 않음
+builder.Services.AddSingleton(new UploadStore(uploadsDir));     // 가입 서류(암호화) — 저장소에 올리지 않음
 builder.Services.AddScoped<JoinService>();
 builder.Services.AddScoped<DeliveryImporter>();
 builder.Services.AddScoped<StickerService>();
@@ -93,15 +110,25 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<BranchDbContext>();
     db.Database.EnsureCreated();                                   // 마이그레이션은 운영 DB를 정한 뒤
     var linksFile = Path.Combine(app.Environment.ContentRootPath, "App_Data", "real-links.txt");
-    if (app.Environment.IsDevelopment())
-        DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<FieldProtector>(), TimeProvider.System, linksFile);
+    if (app.Environment.IsDevelopment() || demo)
+        DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<FieldProtector>(), TimeProvider.System, app.Configuration["Branch:LinksFile"] ?? linksFile);
     else
         PublicSeed.Run(db, app.Configuration["Branch:LinksFile"] ?? linksFile);   // 빈 운영 DB: 지사 이름 · 놀러오는 방 링크만
 }
 
 // 소개만 여는 단계(Branch:PublicOnly=true): 첫 화면 · 개인정보 처리방침 · 공개 지사 페이지 · 파일만 열고, 가입 · 로그인 · 관리 화면은 닫는다.
 // 기사님 개인정보를 받기 전 준비(표 구조 · 처리방침 빈칸 · 대표 계정)가 끝나면 이 값을 끈다.
-var publicOnly = app.Configuration.GetValue<bool>("Branch:PublicOnly");
+var publicOnly = app.Configuration.GetValue<bool>("Branch:PublicOnly") && !demo;
+if (demo)
+{
+    // 시험 화면: 낯선 사람이 진짜 서류를 올리지 않게 가입 신청은 닫는다
+    app.Use(async (ctx, next) =>
+    {
+        var path = ctx.Request.Path.Value ?? "/";
+        if (path == "/join" || path.StartsWith("/join/")) { ctx.Response.Redirect("/login"); return; }
+        await next();
+    });
+}
 if (publicOnly)
 {
     app.Use(async (ctx, next) =>
@@ -152,7 +179,7 @@ app.MapPost("/account/login", async (HttpContext http, BranchServices svc, IForm
 });
 app.MapPost("/account/dev-login", async (HttpContext http, BranchDbContext db, BranchServices svc, IFormCollection form) =>
 {
-    if (!app.Environment.IsDevelopment()) return Results.NotFound();
+    if (!app.Environment.IsDevelopment() && !demo) return Results.NotFound();
     var login = form["login"].ToString();
     var user = await db.Users.FirstOrDefaultAsync(u => u.Login == login);
     if (user is null || !await svc.StillAllowedAsync(user.Id)) return Results.Redirect("/login?e=2");

@@ -1,6 +1,7 @@
 @page "/"
 @inject NavigationManager Nav
 @inject BranchServices S
+@inject IConfiguration Config
 @* 로그인한 사람은 자기 화면으로, 아닌 사람에게는 공개 소개 페이지(12-02: 영상 → 놀러오는 방 → 지사를 하나씩). *@
 <PageTitle>홍달 · 배민 기사님들이 모이는 곳</PageTitle>
 @if (!signedIn)
@@ -32,6 +33,16 @@
         }
         <p class="sub small">방에는 고객 주소 · 전화번호가 보이는 사진을 올리지 말아 주세요.</p>
     </section>
+
+    @if (Config.GetValue<bool>("Branch:Demo"))
+    {
+        <section class="card narrow">
+            <h2>지사 웹 미리 눌러 보기</h2>
+            <p class="sub">홍달 지사가 쓸 화면을 꾸민 자료로 열어 두었어요. 대표 · 지사장 · 기사님 중 하나를 골라 들어가 보세요.</p>
+            <p><a class="btn red wide" href="/login">시험 계정으로 들어가기</a></p>
+            <p class="sub small">진짜 이름 · 전화 · 계좌는 넣지 말아 주세요. 매일 새벽 4시에 처음 상태로 돌아가요.</p>
+        </section>
+    }
 
     <section class="card narrow">
         <h2>홍달이 지키는 것</h2>
