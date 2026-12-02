@@ -10,6 +10,8 @@
 set -euo pipefail
 BRANCH="dev/mirror-integration"
 export HOME=/root DOTNET_CLI_TELEMETRY_OPTOUT=1 PATH=/opt/dotnet:$PATH
+# src is owned by the hongdal user (init chown), so root git needs this
+git config --global --get-all safe.directory 2>/dev/null | grep -qx /srv/hongdal/src || git config --global --add safe.directory /srv/hongdal/src
 
 if [ "${1:-}" != "" ]; then
   echo "$1" | base64 -d > /etc/hongdal/real-links.txt.new
@@ -26,6 +28,7 @@ set -euo pipefail
 exec >> /var/log/hongdal-update.log 2>&1
 export HOME=/root DOTNET_CLI_TELEMETRY_OPTOUT=1 PATH=/opt/dotnet:$PATH
 BRANCH="dev/mirror-integration"
+git config --global --get-all safe.directory 2>/dev/null | grep -qx /srv/hongdal/src || git config --global --add safe.directory /srv/hongdal/src
 cd /srv/hongdal/src
 OLD=$(git rev-parse HEAD)
 git fetch --depth 1 origin "$BRANCH"
@@ -64,7 +67,7 @@ UNIT
 systemctl daemon-reload
 
 echo "building... (about 3-6 minutes on Micro)"
-/usr/local/sbin/hongdal-update
+if ! /usr/local/sbin/hongdal-update; then echo "FAILED - last log lines:"; tail -25 /var/log/hongdal-update.log; exit 1; fi
 systemctl enable --now hongdal-update.timer
 systemctl is-active hongdal
 echo "OK - $(tail -1 /var/log/hongdal-update.log)"
