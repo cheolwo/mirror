@@ -14,6 +14,8 @@
 - 열리는 주소: `hongdal.kr` · `www.hongdal.kr` · `공인IP.sslip.io`. 주소를 사서 A 레코드(@ · www)를 서버 공인 IP로 걸면 Caddy가 알아서 https를 붙인다.
 - 2026-12-02 실제로 만든 것: VPC `hongdal-vpc`(10.0.0.0/16) · Subnet `hongdal-public`(10.0.1.0/24, Public) · Init Script `hongdal-branch-init` · 서버 `hongdal-web`(Micro, 반납 보호) · 공인 IP 211.233.213.16 · 인증키 `hongdal-key` · ACG 기본에 80 · 443 열고 3389 닫음. 이 계정은 Micro 무료 기간이 끝나 월 약 14,882원(부가세 별도).
 - 확인: 서버에서 `cat /srv/hongdal/OPENED.txt`, 기록은 `/var/log/hongdal-init.log`.
+- 놀러오는 방(12-02 밤 결정): 홈페이지에는 **통합방 하나씩만**(카톡 「홍달 · 배민 기사님 놀러오는 방」 1 · 디스코드 서버 1). 동네별 카톡방은 그대로 두되 홈페이지에서는 뺐다. 링크 파일이 있으면 켤 때마다 `PublicSeed`가 카톡 · 디스코드 링크를 파일에 맞춘다.
+- 서버 고치기(`deploy/update.sh`): 처음 한 번만 서버에 root로 들어가 `curl -fsSL https://raw.githubusercontent.com/cheolwo/mirror/dev/mirror-integration/Hongdal.Branch/deploy/update.sh | bash -s -- <링크 base64>`. 링크 파일을 바꾸고, 새로 빌드해 성공할 때만 바꿔 끼우고, **10분마다 가지가 바뀌었으면 스스로 다시 빌드하는 타이머**를 깐다 → 그 뒤로는 푸시만 하면 사이트가 바뀐다(기록 `/var/log/hongdal-update.log`). 링크만 바꿀 때는 같은 명령을 다시 돌린다.
 - 가입을 열 때: 1번 열쇠를 서버의 `/etc/hongdal/secrets.env`에서 꺼내 두 곳에 보관 → 마이그레이션 · 처리방침 빈칸 · 대표 계정 → `Branch__PublicOnly=false`.
 
 ## 1. 개인정보 열쇠 만들기 · 보관 (가장 중요)
@@ -88,6 +90,7 @@ hongdal.kr {
 - 되살리기: 앱 끄기 → `branch.db`를 백업 파일로 바꾸기 → 앱 켜기. 열쇠는 같은 것.
 
 ## 5. 고칠 때(업데이트) 순서
+지금(소개만 여는 단계)은 0-1의 `update.sh` 타이머가 푸시를 받아 알아서 다시 빌드한다. 가입을 연 뒤에는 아래처럼 백업부터.
 1. 대표 화면에서 오늘 백업이 있는지 확인(없으면 서버에서 `branch.db`를 손으로 복사)
 2. 새 `publish/branch`를 올림
 3. `sudo systemctl restart hongdal`

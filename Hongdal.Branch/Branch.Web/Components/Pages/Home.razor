@@ -13,8 +13,8 @@
     </section>
 
     <section class="card narrow">
-        <h2>동네별 놀러오는 방</h2>
-        <p class="sub">길 막힘 · 날씨 · 가게 대기 · 오늘 콜 이야기를 편하게 나눠요. 커넥트 · 플러스 · 소속 상관없이 누구나 들어올 수 있어요.</p>
+        <h2>놀러오는 방</h2>
+        <p class="sub">동네 · 소속 상관없이 한 방에 모여요. 길 막힘 · 날씨 · 가게 대기 · 오늘 콜 이야기를 편하게 나눠요. 카톡이나 디스코드, 편한 곳으로 들어오세요.</p>
         @if (rooms.Count == 0)
         {
             <p class="chip warn">방 주소를 준비하고 있어요</p>
@@ -25,7 +25,7 @@
                 @foreach (var r in rooms)
                 {
                     <a class="linkbtn @(r.Kind == LinkKind.Discord ? "discord" : "kakao")" href="@r.Url" target="_blank" rel="noopener noreferrer">
-                        @(r.Kind == LinkKind.Discord ? "디스코드" : "카톡") · @r.Title
+                        @(r.Kind == LinkKind.Discord ? "디스코드로 들어가기" : "카카오톡으로 들어가기")
                     </a>
                 }
             </div>
