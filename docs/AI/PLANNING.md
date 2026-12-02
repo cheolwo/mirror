@@ -38,7 +38,7 @@
 │  └─ 지도/11-1 기사 진행 → 14-1 결산·골드 보상 → 04 같은 역 [실제 연결 검증 대기]
 ├─ 배달 요금·정산 · 상단 가용 골드와 이번 턴 증감 → 상세 / 기사 모집 [04 구 지도 시안 검토]
 ├─ 인물 스탯 · 02 기사 카드 / 09 점포 운영의 직원 카드 [기사 카드 시안 검토]
-├─ 원두 유통 · 09 카페 재료 → 공급처 견적 → 구 지도 납품 → 점포 입고 [첫 장면 제안]
+├─ 원두 유통 · 주체·시설 / 재료·로트 / 공급계약 / 메뉴·생산 / 점포·본부 장부 [구성 요소 검토]
 ├─ 배달 플랫폼 발전 · 업무 OS 선택 → 21 연구 / 19 정책 → 14 하루 결산
 ├─ 엔진 성장 / 이익 환류 · 14 결산 / 15 본사 장부 [연결 방식 검토]
 └─ 공통 목록 · 10-1 검색 결과 → 10-3 매장 상세 [기존 화면 확인]
@@ -59,7 +59,7 @@
 
 [전국 산업·생활 자료 r2](Planning/시스템/PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION/topics/national-industry-and-livelihood-data.plan.r1.md#전국-산업생활-자료-r2--지도-관찰부터) · 한국 주요 분야의 지도 관찰을 먼저 준비한다. 첫 플레이 장면과 규칙 연결은 후속이다.
 
-[원두 유통 r1](Planning/시스템/PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION/coffee-one-cup-chain-and-multiscale-balance.design.r214.md#원두-유통-r1--원두가-온-길을-보고-거래한다) · 카페 점주가 원두의 이동을 관찰하고 원할 때 납품 조건을 고른다. 국내 볶은 원두의 발주·입고 한 건을 첫 검토로 제안했다.
+[원두 유통 r3](Planning/시스템/PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION/coffee-one-cup-chain-and-multiscale-balance.design.r214.md#원두-유통-r3--카페-경영-구성-요소) · 카페 경영 구성 대장과 요소 간 원가·판매·손익 규칙을 검토한다. 컴포즈·메가MGC 비교는 현실 참고 자료다.
 
 [총괄 관찰 r1](Planning/시스템/PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION/role-perspective-research-and-relaxed-observation.design.r242.md#총괄-관찰-r1--구-지도의-역할-레이어) · 시작 역할로 고른 뒤 구 지도에서 업무·지역 데이터 레이어를 조절한다. 첫 진입의 기본 레이어는 `Asked`다.
 
