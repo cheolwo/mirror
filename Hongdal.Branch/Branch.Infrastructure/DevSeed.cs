@@ -11,6 +11,10 @@ public static class DevSeed
         var now = clock.GetUtcNow().UtcDateTime;
         db.Businesses.Add(new Business { Id = 1, Name = "홍달", StopLineKrw = 10_000_000, BufferPerSetKrw = 3_000_000 });
         // 자본금 장부 시험 자료(꾸민 값): 지사 자본 1,400만 투입 · 시작 비용
+        var thisMonth = Kst.MonthOf(now); var monthsAgo = DateTime.ParseExact(thisMonth + "-01", "yyyy-MM-dd", null).AddMonths(-2).ToString("yyyy-MM");
+        db.FixedCosts.Add(new FixedCost { Name = "서버(네이버 클라우드 Micro)", AmountKrw = 16_370, Cycle = CostCycle.Monthly, StartMonth = monthsAgo, Memo = "월 14,882원 + 부가세", CreatedAtUtc = now });
+        db.FixedCosts.Add(new FixedCost { Name = "도메인 hongdal.kr", AmountKrw = 17_600, Cycle = CostCycle.Yearly, StartMonth = thisMonth, Memo = "첫해 · 다음 해부터 24,200원", CreatedAtUtc = now });
+        db.FixedCosts.Add(new FixedCost { Name = "지사 폰 요금(시험)", AmountKrw = 11_000, Cycle = CostCycle.Monthly, StartMonth = thisMonth, CreatedAtUtc = now });
         db.CapitalEntries.Add(new CapitalEntry { OnDate = DateOnly.FromDateTime(Kst.ToKst(now)).AddDays(-30), Kind = CapitalKind.Deposit, AmountKrw = 14_000_000, Memo = "지사 자본 투입(시험)", CreatedByUserId = 1, CreatedAtUtc = now.AddDays(-30) });
         db.CapitalEntries.Add(new CapitalEntry { OnDate = DateOnly.FromDateTime(Kst.ToKst(now)).AddDays(-20), Kind = CapitalKind.Expense, AmountKrw = 450_000, Memo = "지급보증보험 · 스티커(시험)", CreatedByUserId = 1, CreatedAtUtc = now.AddDays(-20) });
         var names = new[] { (1, "중랑", "표준서울중랑A, 표준서울중랑B", "중랑구", BranchStatus.Open), (2, "동대문", "", "동대문구", BranchStatus.Preparing),

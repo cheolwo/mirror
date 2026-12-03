@@ -29,6 +29,7 @@ public sealed class Business
     public string Name { get; set; } = "";
     public long StopLineKrw { get; set; }            // 지사 자본이 이 아래로 내려가면 증설 멈추고 다시 본다(사용자 12-01 「2천만 원」 기준 제안 1,000만)
     public long BufferPerSetKrw { get; set; } = 3_000_000;   // 세트 하나를 버티는 정산 완충금(1주치 배달료 가정)
+    public decimal EmployerInsurancePercent { get; set; }     // 고용 · 산재 사업주 부담(배달료 대비 %, 확인 필요 — 노무사 확인 전엔 0 또는 추정)
 }
 
 // 지사 자본금 장부(대표만) — 대표가 넣고 뺀 현금, 보너스를 메운 자부담, 운영 비용.

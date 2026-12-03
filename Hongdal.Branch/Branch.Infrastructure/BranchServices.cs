@@ -995,6 +995,82 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
         await db.SaveChangesAsync();
     }
 
+    // ── 월 손익 · 고정비(대표만, 12-03) ─────────────────────────
+    public async Task<List<FixedCost>> FixedCostsAsync(Actor actor)
+    {
+        if (!actor.IsOwner) throw new ScopeViolationException("고정비는 대표만 봅니다.");
+        return await db.FixedCosts.OrderBy(c => c.EndMonth != null).ThenBy(c => c.StartMonth).ThenBy(c => c.Id).ToListAsync();
+    }
+
+    public async Task AddFixedCostAsync(Actor actor, string name, int amountKrw, CostCycle cycle, string startMonth, int? branchId = null, string? memo = null)
+    {
+        if (!actor.IsOwner) throw new ScopeViolationException("고정비는 대표만 적습니다.");
+        var n = (name ?? "").Trim();
+        if (n.Length is 0 or > 40) throw new InvalidOperationException("이름을 1~40자로 적어 주세요.");
+        if (amountKrw is <= 0 or > 100_000_000) throw new ArgumentOutOfRangeException(nameof(amountKrw), "금액을 확인해 주세요.");
+        if (!Enum.IsDefined(cycle) || !MonthProfit.IsMonth(startMonth)) throw new InvalidOperationException("주기와 시작 달을 확인해 주세요.");
+        var m = (memo ?? "").Trim();
+        db.FixedCosts.Add(new FixedCost { Name = n, AmountKrw = amountKrw, Cycle = cycle, StartMonth = startMonth, BranchId = branchId, Memo = m.Length > 80 ? m[..80] : m, CreatedAtUtc = NowUtc });
+        Audit(actor, "fixedcost.add", $"{n}:{amountKrw:N0}:{cycle}:{startMonth}", branchId);
+        await db.SaveChangesAsync();
+    }
+
+    // 지우지 않고 「이번 달까지」로 끝낸다(지난 달 셈은 그대로 남게)
+    public async Task EndFixedCostAsync(Actor actor, int id)
+    {
+        if (!actor.IsOwner) throw new ScopeViolationException("고정비는 대표만 바꿉니다.");
+        var c = await db.FixedCosts.FirstOrDefaultAsync(x => x.Id == id) ?? throw new InvalidOperationException("고정비를 찾지 못했어요.");
+        var month = MonthProfit.MonthOf(NowUtc);
+        c.EndMonth = string.CompareOrdinal(month, c.StartMonth) < 0 ? c.StartMonth : month;
+        Audit(actor, "fixedcost.end", $"{c.Name}:{c.EndMonth}", c.BranchId);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task SetInsurancePercentAsync(Actor actor, decimal percent)
+    {
+        if (!actor.IsOwner) throw new ScopeViolationException("보험 부담률은 대표만 정합니다.");
+        if (percent is < 0 or > 10) throw new ArgumentOutOfRangeException(nameof(percent), "0~10% 사이로 적어 주세요.");
+        var biz = await db.Businesses.FirstAsync();
+        biz.EmployerInsurancePercent = Math.Round(percent, 2);
+        Audit(actor, "insurance.percent", $"{biz.EmployerInsurancePercent}%", null);
+        await db.SaveChangesAsync();
+    }
+
+    public async Task<List<MonthMoney>> MonthsAsync(Actor actor, int months = 6)
+    {
+        if (!actor.IsOwner) throw new ScopeViolationException("월 손익은 대표만 봅니다.");
+        months = Math.Clamp(months, 1, 24);
+        var biz = await db.Businesses.FirstAsync();
+        var mission = await CurrentRuleAsync();
+        var branches = await db.Branches.OrderBy(b => b.Number).ToListAsync();
+        var costs = await db.FixedCosts.ToListAsync();
+        var now = NowUtc;
+        var current = MonthProfit.MonthOf(now);
+        var list = new List<MonthMoney>();
+        foreach (var month in MonthProfit.LastMonths(current, months))
+        {
+            var weeks = MonthProfit.WeekStartsIn(month).Where(s => s <= now).ToList();
+            var lines = new List<MonthBranchLine>();
+            foreach (var b in branches)
+            {
+                int n = 0, st = 0, fee = 0, bonus = 0, gift = 0;
+                foreach (var s in weeks)
+                {
+                    var end = s.AddDays(7) < now ? s.AddDays(7) : now;
+                    var (riders, gifts) = await WeekRowsAsync(b.Id, s, end);
+                    var w = Economics.Week(s, riders, await FeeRuleAsync(b.Id, end.AddSeconds(-1)), mission, gifts);
+                    n += w.Deliveries; st += w.StatementKrw; fee += w.FeeKrw; bonus += w.BonusKrw; gift += w.GiftKrw;
+                }
+                if (n > 0 || gift > 0) lines.Add(new MonthBranchLine(b.Id, $"{b.Number}호 {b.Name}", n, st, fee, bonus, gift));
+            }
+            var fixedLines = costs.Select(c => new MonthCostLine(c.Name, c.Cycle, MonthProfit.MonthlyShare(c, month))).Where(l => l.Krw > 0).ToList();
+            var first = DateOnly.ParseExact(month + "-01", "yyyy-MM-dd");
+            var expense = await db.CapitalEntries.Where(e => e.Kind == CapitalKind.Expense && e.OnDate >= first && e.OnDate < first.AddMonths(1)).SumAsync(e => (long?)e.AmountKrw) ?? 0;
+            list.Add(new MonthMoney(month, month == current, lines, fixedLines, (int)Math.Min(int.MaxValue, expense), biz.EmployerInsurancePercent));
+        }
+        return list;
+    }
+
     // ── 자본금 장부(대표만) ─────────────────────────────────────
     public async Task<(CapitalSummary Summary, List<CapitalEntry> Entries)> CapitalAsync(Actor actor)
     {

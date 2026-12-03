@@ -33,6 +33,7 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
     public DbSet<RiderNotice> RiderNotices => Set<RiderNotice>();
     public DbSet<DeliveryImport> DeliveryImports => Set<DeliveryImport>();
     public DbSet<StickerCheck> StickerChecks => Set<StickerCheck>();
+    public DbSet<FixedCost> FixedCosts => Set<FixedCost>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -58,6 +59,8 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
         b.Entity<Business>().ToTable("business");
         b.Entity<BranchFeeRule>().ToTable("branch_fee_rule").HasIndex(x => new { x.BranchId, x.EffectiveFromUtc });
         b.Entity<BranchFeeRule>().Property(x => x.Percent).HasPrecision(6, 3);
+        b.Entity<FixedCost>().ToTable("fixed_cost").HasIndex(x => new { x.BusinessId, x.StartMonth });
+        b.Entity<Business>().Property(x => x.EmployerInsurancePercent).HasPrecision(5, 2);
         b.Entity<CapitalEntry>().ToTable("capital_entry").HasIndex(x => new { x.BusinessId, x.OnDate });
         b.Entity<CapitalEntry>().HasIndex(x => x.WeekKey).IsUnique();
         b.Entity<JoinApplication>().ToTable("join_application").HasIndex(x => x.TokenHash).IsUnique();

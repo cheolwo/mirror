@@ -360,3 +360,44 @@ public class StickerCadenceTests
         Assert.False(StickerCadence.IsSendDay(StickerPeriod.Biweekly, new DateOnly(2026, 11, 27)));   // 첫째 주 금요일
     }
 }
+
+// 월 손익(12-03)
+public class MonthProfitTests
+{
+    [Fact]
+    public void Fixed_cost_share_by_cycle_and_period()
+    {
+        var server = new FixedCost { AmountKrw = 16_370, Cycle = CostCycle.Monthly, StartMonth = "2026-11" };
+        var domain = new FixedCost { AmountKrw = 17_600, Cycle = CostCycle.Yearly, StartMonth = "2026-12" };
+        var sticker = new FixedCost { AmountKrw = 60_000, Cycle = CostCycle.Once, StartMonth = "2026-12", EndMonth = "2026-12" };
+        Assert.Equal(0, MonthProfit.MonthlyShare(server, "2026-10"));
+        Assert.Equal(16_370, MonthProfit.MonthlyShare(server, "2027-03"));
+        Assert.Equal(1_467, MonthProfit.MonthlyShare(domain, "2026-12"));
+        Assert.Equal(60_000, MonthProfit.MonthlyShare(sticker, "2026-12"));
+        Assert.Equal(0, MonthProfit.MonthlyShare(sticker, "2027-01"));
+        server.EndMonth = "2027-01";
+        Assert.Equal(0, MonthProfit.MonthlyShare(server, "2027-02"));
+    }
+
+    [Fact]
+    public void Month_money_totals_and_pass_through()
+    {
+        var m = new MonthMoney("2026-12", false,
+            [new MonthBranchLine(1, "1호 중랑", 420, 1_470_000, 126_000, 70_000, 4_500)],
+            [new MonthCostLine("서버", CostCycle.Monthly, 16_370)], 0, 0.8m);
+        Assert.Equal(11_760, m.InsuranceKrw);                 // 1,470,000 × 0.8%
+        Assert.Equal(70_000 + 4_500 + 11_760, m.CostKrw);
+        Assert.Equal(126_000 - 86_260 - 16_370, m.NetKrw);
+        Assert.Equal(12_600, m.VatOnFeeKrw);
+        Assert.Equal(44_100 + 4_410, m.WithholdingKrw);       // 3% + 지방세 10%
+    }
+
+    [Fact]
+    public void Weeks_belong_to_month_of_their_wednesday()
+    {
+        var weeks = MonthProfit.WeekStartsIn("2026-12");      // 12월 수요일: 2, 9, 16, 23, 30
+        Assert.Equal(5, weeks.Count);
+        Assert.All(weeks, w => Assert.Equal("2026-12", MonthProfit.MonthOf(w)));
+        Assert.Equal(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"], MonthProfit.LastMonths("2026-12", 6));
+    }
+}

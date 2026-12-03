@@ -12,7 +12,7 @@
     <section class="card">
         <div class="row between wrap"><h2>@(b.Number)호 @b.Name</h2>
             <span>@HealthChip(now) <span class="sub">이번 주(예상) 보너스는 관리수수료의 @Share(now)@if (now.SelfPayKrw > 0) { <text> · 자부담 @Mask.Won(now.SelfPayKrw)</text> }</span></span></div>
-        <p class="sub"><a href="/money/riders">기사별 셈 보기 →</a> · 관리수수료: @FeeText(fee) · 등급 보너스 @Mask.Won(fee?.GradeBonusKrw ?? 0) · 주 목표 @((fee?.WeeklyTargetOrders ?? 0).ToString("N0"))건 · 주 자부담 한도 @Mask.Won(fee?.OwnerTopUpKrw ?? 0) @if (fee is null || !fee.Confirmed) { <span class="chip warn">계약 전 예상값 · 확인 필요</span> }</p>
+        <p class="sub"><a href="/money/riders">기사별 셈 보기 →</a>@if (isOwner) { <text> · <a href="/money/month">월 손익 보기 →</a></text> } · 관리수수료: @FeeText(fee) · 등급 보너스 @Mask.Won(fee?.GradeBonusKrw ?? 0) · 주 목표 @((fee?.WeeklyTargetOrders ?? 0).ToString("N0"))건 · 주 자부담 한도 @Mask.Won(fee?.OwnerTopUpKrw ?? 0) @if (fee is null || !fee.Confirmed) { <span class="chip warn">계약 전 예상값 · 확인 필요</span> }</p>
         <table class="tbl">
             <thead><tr><th>주(수 06:00~)</th><th class="num">배달</th><th class="num">관리수수료</th><th class="num">미션 보너스</th><th class="num">응원 선물</th><th class="num">남는 돈 (자부담)</th><th>보너스 / 수수료</th></tr></thead>
             <tbody>

@@ -808,3 +808,28 @@ public class StickerTests
         Directory.Delete(dir, true);
     }
 }
+
+public class MonthMoneyServiceTests
+{
+    [Fact]
+    public async Task Owner_sees_months_and_manages_fixed_costs_managers_cannot()
+    {
+        using var h = new Harness();
+        var months = await h.Services.MonthsAsync(Harness.Owner, 3);
+        Assert.Equal(3, months.Count);
+        var now = months.Last();
+        Assert.True(now.InProgress);
+        Assert.True(now.FixedKrw > 0);                         // 시험 자료: 서버 · 도메인 · 폰
+        var before = now.FixedKrw;
+        await h.Services.AddFixedCostAsync(Harness.Owner, "스티커 제작", 60_000, CostCycle.Once, now.Month);
+        Assert.Equal(before + 60_000, (await h.Services.MonthsAsync(Harness.Owner, 1)).Last().FixedKrw);
+        var id = (await h.Services.FixedCostsAsync(Harness.Owner)).Single(c => c.Name == "스티커 제작").Id;
+        await h.Services.EndFixedCostAsync(Harness.Owner, id);
+        Assert.Equal(now.Month, (await h.Services.FixedCostsAsync(Harness.Owner)).Single(c => c.Id == id).EndMonth);
+        await h.Services.SetInsurancePercentAsync(Harness.Owner, 0.8m);
+        Assert.Equal(0.8m, (await h.Services.MonthsAsync(Harness.Owner, 1)).Last().InsurancePercent);
+        await Assert.ThrowsAsync<ScopeViolationException>(() => h.Services.MonthsAsync(Harness.Manager1));
+        await Assert.ThrowsAsync<ScopeViolationException>(() => h.Services.AddFixedCostAsync(Harness.Manager1, "x", 1, CostCycle.Monthly, now.Month));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => h.Services.SetInsurancePercentAsync(Harness.Owner, 11));
+    }
+}
