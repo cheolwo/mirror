@@ -6,6 +6,15 @@
 <section class="card narrow join">
     <h1><span class="red">△</span> 홍달 지사장 신청</h1>
     <p class="sub">동네에서 타면서 지사를 맡아 보고 싶은 분을 찾아요. 신청을 남기면 대표가 먼저 연락드려요. 지사장이 되면 <b>명함 · 기사님 카드 · 배달통 스티커</b>를 적어 주신 주소로 보내 드려요.</p>
+    @if (!Config.GetValue<bool>("Branch:ApplyOpen"))
+    {
+        @* 12-05 사용자: 지사가 아직 열리지 않아 신청은 막아 둠(오픈 미정). 지사가 열리면 Branch:ApplyOpen=true로 연다. *@
+        <p class="chip warn">오픈 미정</p>
+        <p class="sub">아직 지사를 여는 날이 정해지지 않았어요. 지사가 열리면 이 화면에서 신청을 받아요. 그 전에는 놀러오는 방에서 편하게 이야기 나눠요.</p>
+        <a class="btn ghost wide" href="/">첫 화면으로</a>
+    }
+    else
+    {
     @if (Config.GetValue<bool>("Branch:Demo")) { <p class="chip warn">시험 화면이에요 — 진짜 이름 · 전화 · 주소는 넣지 마세요(새벽 4시에 지워져요)</p> }
     @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
 
@@ -46,6 +55,7 @@
             <button class="btn red wide">@(mine is null ? "지사장 신청 남기기" : "신청 고치기")</button>
         </form>
     }
+    }
 </section>
 @code {
     [CascadingParameter] private HttpContext? Http { get; set; }
@@ -59,7 +69,7 @@
     {
         if (Http is null) return;
         var key = Http.Request.Cookies["hd_boss"] ?? "";
-        if (HttpMethods.IsPost(Http.Request.Method))
+        if (HttpMethods.IsPost(Http.Request.Method) && Config.GetValue<bool>("Branch:ApplyOpen"))
         {
             if (key.Length is 0 or > 64)
             {

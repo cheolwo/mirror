@@ -17,16 +17,28 @@
 
     <section class="card narrow" id="enter">
         <h2>들어가기</h2>
-        <p class="sub">처음 오셨다면 하고 싶은 쪽을 골라 신청해 주세요.</p>
+        <p class="sub">@(applyOpen ? "처음 오셨다면 하고 싶은 쪽을 골라 신청해 주세요." : "지사를 여는 날이 정해지면 여기서 신청을 받아요.")</p>
         <div class="enter-grid">
             @foreach (var e in Doors)
             {
-                <a class="enter-door @e.Css" href="@e.Href">
-                    <span class="enter-mark"><img src="@e.Icon" alt="" /></span>
-                    <strong>@e.Title</strong>
-                    <span class="enter-what">@e.What</span>
-                    <span class="enter-go">@e.Go ›</span>
-                </a>
+                @if (applyOpen)
+                {
+                    <a class="enter-door @e.Css" href="@e.Href">
+                        <span class="enter-mark"><img src="@e.Icon" alt="" /></span>
+                        <strong>@e.Title</strong>
+                        <span class="enter-what">@e.What</span>
+                        <span class="enter-go">@e.Go ›</span>
+                    </a>
+                }
+                else
+                {
+                    <div class="enter-door closed @e.Css">
+                        <span class="enter-mark"><img src="@e.Icon" alt="" /></span>
+                        <strong>@e.Title</strong>
+                        <span class="enter-what">@e.What</span>
+                        <span class="enter-go">@e.Go · 오픈 미정</span>
+                    </div>
+                }
             }
         </div>
         <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p>
@@ -71,7 +83,7 @@
         </ul>
         <h2>앞으로</h2>
         <p>영상으로 만나고, 놀러오는 방에서 이야기하다가, 지사장을 해 보고 싶은 분이 생기면 그 동네에 지사를 하나씩 열어요. 지금은 준비하는 단계예요.</p>
-        <p><a class="btn ghost" href="/boss">△ 우리 동네 지사장 신청하기</a></p>
+        @if (applyOpen) { <p><a class="btn ghost" href="/boss">△ 우리 동네 지사장 신청하기</a></p> }
     </section>
 
     <p class="center sub small"><a href="/privacy">개인정보 처리방침</a></p>
@@ -81,6 +93,8 @@
     private bool signedIn;
     private List<BranchServices.HangoutRoom> rooms = [];
     private bool demo => Config.GetValue<bool>("Branch:Demo");
+    // 기사님 · 지사장 신청은 지사가 열릴 때까지 막아 둔다(12-05 사용자, 오픈 미정)
+    private bool applyOpen => Config.GetValue<bool>("Branch:ApplyOpen");
     // 홍달 틱톡(12-05 사용자: 첫 화면에서 링크로). 공개 채널 주소라 저장소에 둬도 된다. 설정 Branch:TikTokUrl로 바꿀 수 있음.
     private string tiktok => Config["Branch:TikTokUrl"] ?? "https://www.tiktok.com/@usern8kdhsww55";
     private sealed record Door(string Css, string Icon, string Title, string What, string Go, string Href);

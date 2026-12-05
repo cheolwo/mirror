@@ -12,6 +12,15 @@
         <li>출근 체크 · 결근 연락 · 제재 없어요. 타고 싶은 만큼 타요</li>
         <li>들어오면 이번 주 건수 · 미션 · 받을 돈을 바로 봐요</li>
     </ul>
+    @if (!Config.GetValue<bool>("Branch:ApplyOpen"))
+    {
+        @* 12-05 사용자: 지사가 아직 열리지 않아 신청은 막아 둠(오픈 미정). 지사가 열리면 Branch:ApplyOpen=true로 연다. *@
+        <p class="chip warn">오픈 미정</p>
+        <p class="sub">아직 지사를 여는 날이 정해지지 않았어요. 지사가 열리면 이 화면에서 신청을 받아요. 그 전에는 놀러오는 방에서 편하게 이야기 나눠요.</p>
+        <a class="btn ghost wide" href="/">첫 화면으로</a>
+    }
+    else
+    {
     @if (Config.GetValue<bool>("Branch:Demo")) { <p class="chip warn">시험 화면이에요 — 진짜 이름 · 전화는 넣지 마세요(새벽 4시에 지워져요)</p> }
     @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
 
@@ -51,6 +60,7 @@
             <p class="sub small">지금은 연락받을 곳만 받아요. 서류 · 정산 계좌는 지사가 열린 뒤 가입할 때 따로 안내드려요.</p>
         </form>
     }
+    }
 </section>
 @code {
     [CascadingParameter] private HttpContext? Http { get; set; }
@@ -64,7 +74,7 @@
     {
         if (Http is null) return;
         var key = Http.Request.Cookies["hd_apply"] ?? "";
-        if (HttpMethods.IsPost(Http.Request.Method))
+        if (HttpMethods.IsPost(Http.Request.Method) && Config.GetValue<bool>("Branch:ApplyOpen"))
         {
             if (key.Length is 0 or > 64)
             {
