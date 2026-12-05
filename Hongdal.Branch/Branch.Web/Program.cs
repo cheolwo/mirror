@@ -182,6 +182,7 @@ static async Task SignIn(HttpContext http, AppUser user)
 // 실제 로그인: 아이디 + 지사장이 발급한 로그인 코드. 기사님은 지금 홍달 지사 소속일 때만 들어올 수 있다.
 app.MapPost("/account/login", async (HttpContext http, BranchServices svc, IFormCollection form) =>
 {
+    if (!demo && !app.Configuration.GetValue<bool>("Branch:LoginOpen")) return Results.Redirect("/login");   // 12-06: 오픈 미정 — 로그인 막아 둠
     var user = await svc.CheckLoginAsync(form["login"], form["code"]);
     if (user is null) return Results.Redirect("/login?e=1");
     await SignIn(http, user);

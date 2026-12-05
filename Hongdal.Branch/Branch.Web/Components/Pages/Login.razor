@@ -6,7 +6,14 @@
 <PageTitle>홍달 · 들어가기</PageTitle>
 <section class="card narrow">
     <h1><span class="red">●</span> 홍달@(AsName is null ? "" : $" · {AsName} 들어가기")</h1>
-    @if (!demo)
+    @if (!demo && !Config.GetValue<bool>("Branch:LoginOpen"))
+    {
+        @* 12-06 사용자: 지사가 열릴 때까지 로그인도 막아 둠. 열 때는 Branch:LoginOpen=true. *@
+        <p class="chip warn">오픈 미정</p>
+        <p class="sub">아직 지사를 여는 날이 정해지지 않았어요. 지사가 열리면 여기서 로그인해요.</p>
+        <a class="btn ghost wide" href="/">첫 화면으로</a>
+    }
+    else if (!demo)
     {
         <p class="sub">홍달 지사 소속 기사님 · 지사장만 들어올 수 있어요. 아이디와 로그인 코드는 지사장이 알려 드려요.</p>
         @if (E == 1) { <p class="chip warn">아이디나 코드가 맞지 않거나, 지금 홍달 지사 소속이 아니에요.</p> }

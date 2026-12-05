@@ -41,7 +41,7 @@
                 }
             }
         </div>
-        <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p>
+        @if (loginOpen) { <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p> }
         @if (demo)
         {
             <p class="sub small center">지금은 시험 화면이에요. 로그인 화면에서 시험 계정(대표 · 지사장 · 기사님)을 누르면 바로 들어가요.</p>
@@ -94,6 +94,8 @@
     private List<BranchServices.HangoutRoom> rooms = [];
     private bool demo => Config.GetValue<bool>("Branch:Demo");
     // 기사님 · 지사장 신청은 지사가 열릴 때까지 막아 둔다(12-05 사용자, 오픈 미정)
+    // 로그인도 지사가 열릴 때까지 막아 둔다(12-06 사용자). 시험 화면(Demo)에서는 열려 있음.
+    private bool loginOpen => demo || Config.GetValue<bool>("Branch:LoginOpen");
     private bool applyOpen => Config.GetValue<bool>("Branch:ApplyOpen");
     // 홍달 틱톡(12-05 사용자: 첫 화면에서 링크로). 공개 채널 주소라 저장소에 둬도 된다. 설정 Branch:TikTokUrl로 바꿀 수 있음.
     private string tiktok => Config["Branch:TikTokUrl"] ?? "https://www.tiktok.com/@usern8kdhsww55";
