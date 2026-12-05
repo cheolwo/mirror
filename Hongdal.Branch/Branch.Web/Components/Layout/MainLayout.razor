@@ -40,7 +40,7 @@
     }
     <main class="page"><AuthorizeView Roles="Rider"><Authorized><PrincipleNote /></Authorized></AuthorizeView>@Body</main>
     <AuthorizeView Roles="Manager,Owner"><Authorized><ManagerTabs /></Authorized></AuthorizeView>
-    <footer class="foot">홍달 · 기사님은 각자 사장님(위탁) · 위치는 모으지 않습니다</footer>
+    <footer class="foot">홍달 · 기사님은 각자 사장님(위탁)</footer>
 </div>
 @code {
     [CascadingParameter] private HttpContext? Http { get; set; }

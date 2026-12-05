@@ -12,7 +12,7 @@ else
         <h1>@branch.Name 지사</h1>
         @if (!string.IsNullOrEmpty(branch.Intro)) { <p>@branch.Intro</p> }
         <p class="lead red">주 100건을 넘기면 한 건마다 +1,000원</p>
-        <p class="sub">기사님은 각자 사장님(위탁) · 출근 체크 없음 · 위치를 모으지 않습니다</p>
+        <p class="sub">기사님은 각자 사장님(위탁) · 출근 체크 없음</p>
         @if (!string.IsNullOrEmpty(branch.Phone)) { <a class="btn wide red" href="tel:@branch.Phone">지사에 전화하기 · @branch.Phone</a> }
         else { <p class="chip warn">지사 번호 준비 중</p> }
         @if (links.Count > 0)

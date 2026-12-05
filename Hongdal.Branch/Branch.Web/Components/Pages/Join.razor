@@ -97,7 +97,7 @@
             <form method="post" action="/join?s=5" @formname="join" @onsubmit="Noop" class="vform">
                 <AntiforgeryToken /><input type="hidden" name="op" value="5" />
                 <div class="box"><strong>홍달 운영 원칙</strong>
-                    <p class="sub">기사님은 각자 사장님(위탁)이에요 — 출근 체크 · 제재 없음. 주 100건을 넘기면 넘긴 건마다 +1,000원(상한 없음). 위치는 모으지 않아요. 언제든 나갈 수 있어요.</p></div>
+                    <p class="sub">기사님은 각자 사장님(위탁)이에요 — 출근 체크 · 제재 없음. 주 100건을 넘기면 넘긴 건마다 +1,000원(200건까지, 최대 10만 원). 언제든 나갈 수 있어요.</p></div>
                 <label class="check"><input type="checkbox" name="Principles" value="true" required /> 읽었어요(필수)</label>
                 <label class="check"><input type="checkbox" name="Gift" value="true" checked="@app.GiftConsent" /> 응원 선물(커피 등) 받기 — 전화번호가 선물 발송 업체에 전달돼요(선택)</label>
                 <div class="row gap"><a class="btn ghost" href="/join?s=4">이전</a><button class="btn red grow">가입 신청 보내기</button></div>

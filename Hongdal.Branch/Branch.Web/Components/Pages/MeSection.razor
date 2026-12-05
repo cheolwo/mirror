@@ -153,7 +153,7 @@ else if (Section == "consents")
                 <li class="row between"><span>@(k switch { ConsentKind.PersonalData => "개인정보 수집 · 이용(필수)", ConsentKind.GiftReceive => "응원 선물 받기", _ => "접속 상태 · 건수 지사에 보여 주기" })</span>@(on ? Chip("동의", "ok") : Chip("안 함", ""))</li>
             }
         </ul>
-        <p class="sub">응원 선물은 「받은 응원 선물」에서 켜고 끌 수 있어요. 위치는 모으지 않아요.</p>
+        <p class="sub">응원 선물은 「받은 응원 선물」에서 켜고 끌 수 있어요.</p>
         <p><a href="/privacy">개인정보 처리방침 보기 ›</a></p>
     </section>
 }
