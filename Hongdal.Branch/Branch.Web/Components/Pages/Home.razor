@@ -16,6 +16,49 @@
         <p class="sub">○ 둥근 마음 · △ 기사님 · □ 우리 동네</p>
     </section>
 
+    <section class="card narrow" id="enter">
+        <h2>들어가기</h2>
+        <p class="sub">@(demo ? "꾸민 자료로 열어 두었어요. 누르면 그 입장 화면으로 바로 들어가요." : "홍달 지사 소속 기사님 · 지사장만 들어올 수 있어요.")</p>
+        <div class="enter-grid">
+            @foreach (var e in Doors)
+            {
+                @if (demo)
+                {
+                    <form method="post" action="/account/dev-login" class="enter-door @e.Css"><AntiforgeryToken />
+                        <input type="hidden" name="login" value="@e.DemoLogin" />
+                        <button>
+                            <span class="enter-mark">@e.Mark</span>
+                            <strong>@e.Title</strong>
+                            <span class="enter-what">@e.What</span>
+                            <span class="enter-go">들어가기 ›</span>
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <a class="enter-door @e.Css" href="/login?as=@e.As">
+                        <span class="enter-mark">@e.Mark</span>
+                        <strong>@e.Title</strong>
+                        <span class="enter-what">@e.What</span>
+                        <span class="enter-go">들어가기 ›</span>
+                    </a>
+                }
+            }
+        </div>
+        @if (demo)
+        {
+            <form method="post" action="/account/dev-login" class="center"><AntiforgeryToken />
+                <input type="hidden" name="login" value="owner" />
+                <button class="link">○ 대표 화면으로 들어가기 (지사 전체 · 지사장 신청 · 자본금)</button>
+            </form>
+            <p class="sub small center">진짜 이름 · 전화 · 계좌는 넣지 말아 주세요. 매일 새벽 4시에 처음 상태로 돌아가요.</p>
+        }
+        else
+        {
+            <p class="center sub"><a href="/join">처음이세요? 기사님 가입 신청</a> · <a href="/boss">지사장 신청</a></p>
+        }
+    </section>
+
     <section class="card narrow">
         <h2>□ 타고 싶은 동네 고르기</h2>
         <p class="sub">지도에서 동네를 골라 「여기서 타고 싶어요」를 남겨 주세요. 지금은 서울부터, 다음은 경기 · 인천이에요. 주 100~200건 타는 분께 맞춘 지사예요.</p>
@@ -43,16 +86,6 @@
         <p class="sub small">방에는 고객 주소 · 전화번호가 보이는 사진을 올리지 말아 주세요.</p>
     </section>
 
-    @if (Config.GetValue<bool>("Branch:Demo"))
-    {
-        <section class="card narrow">
-            <h2>지사 웹 미리 눌러 보기</h2>
-            <p class="sub">홍달 지사가 쓸 화면을 꾸민 자료로 열어 두었어요. 대표 · 지사장 · 기사님 중 하나를 골라 들어가 보세요.</p>
-            <p><a class="btn red wide" href="/login">시험 계정으로 들어가기</a></p>
-            <p class="sub small">진짜 이름 · 전화 · 계좌는 넣지 말아 주세요. 매일 새벽 4시에 처음 상태로 돌아가요.</p>
-        </section>
-    }
-
     <section class="card narrow">
         <h2>홍달이 지키는 것</h2>
         <ul class="plain">
@@ -70,6 +103,14 @@
     [CascadingParameter] private HttpContext? Http { get; set; }
     private bool signedIn;
     private List<BranchServices.HangoutRoom> rooms = [];
+    private bool demo => Config.GetValue<bool>("Branch:Demo");
+    private sealed record Door(string As, string Css, string Mark, string Title, string What, string DemoLogin);
+    // 베이스라인처럼 입장별로 들어가는 문(12-05): 기사님은 내 배달 · 정산, 지사장은 소속 기사님 관리.
+    private static readonly Door[] Doors =
+    [
+        new("rider", "rider", "△", "기사님 화면", "홍달 미션 · 정산 날짜 · 받은 선물 · 시간대별 동네 · 지사 공지", "rider01"),
+        new("manager", "manager", "□", "지사장 화면", "소속 기사님 · 가입 신청 · 주정산 · 응원 선물 · 명함 스티커 부탁", "manager1"),
+    ];
 
     protected override async Task OnInitializedAsync()
     {

@@ -90,7 +90,7 @@ public static class DevSeed
             db.Compliance.Add(new RiderCompliance { RiderId = i, BranchId = 1, Kind = ComplianceKind.LicenseValidity, Passed = true, CheckedOn = today.AddDays(i == 6 ? -100 : -20), CheckedByUserId = 2, Note = "경찰청 안전운전 통합민원" });
             db.Compliance.Add(new RiderCompliance { RiderId = i, BranchId = 1, Kind = ComplianceKind.PaidTransportInsurance, Passed = true, CheckedOn = today.AddDays(-20), ValidUntil = i == 5 ? today.AddDays(9) : today.AddDays(200), CheckedByUserId = 2, Note = i % 2 == 0 ? "시간제보험(배민커넥트)" : "개인 유상운송보험 증권" });
         }
-        db.Notices.Add(new BranchNotice { BranchId = 1, Title = "이번 주 홍달 미션", Body = "주 100건을 넘기면 넘긴 건마다 +1,000원(상한 없음). 수요일 06:00 기준으로 셉니다.", Pinned = true, CreatedByUserId = 2, CreatedAtUtc = now.AddDays(-2) });
+        db.Notices.Add(new BranchNotice { BranchId = 1, Title = "이번 주 홍달 미션", Body = "주 100건을 넘기면 넘긴 건마다 +1,000원(200건까지, 최대 10만 원). 수요일 06:00 기준으로 셉니다.", Pinned = true, CreatedByUserId = 2, CreatedAtUtc = now.AddDays(-2) });
         // 실제 단톡 · 디스코드 초대 주소는 공개 저장소에 두지 않는다: App_Data/real-links.txt(무시됨)가 있으면 그것을, 없으면 꾸민 예시 주소를 쓴다.
         SeedLinks(db, linksFile);
         // 소통 기록 시험 자료: 기사 01 · 03은 이번 달 이야기함, 02는 지난달, 나머지는 아직

@@ -30,7 +30,7 @@ else if (Section == "pay" && week is not null)
             <p><strong>@(week.Threshold - week.Completed)건</strong> 더 타면 그다음부터 한 건마다 <span class="red strong">+@Mask.Won(week.BonusPerDeliveryKrw)</span></p>
         }
         <div class="bar"><i style="width:@Pct(Math.Min(week.Completed, week.Threshold), week.Threshold)%"></i><b style="width:@Pct(week.Over, week.Threshold)%"></b></div>
-        <p class="sub">주는 수요일 06:00에 시작해요. 상한 없이 넘긴 건마다 붙고, 홍달 지사 어디서 타든 건수는 이어서 셉니다.</p>
+        <p class="sub">주는 수요일 06:00에 시작해요. @(week.Cap > 0 ? $"{week.Cap}건까지 넘긴 건마다 붙고" : "넘긴 건마다 붙고"), 홍달 지사 어디서 타든 건수는 이어서 셉니다.</p>
     </section>
     <section class="card">
         <h2>언제 받나요</h2>

@@ -365,3 +365,16 @@ ul.plain { padding-left:18px; line-height:1.7; }
 .supply form input.grow { flex:1 1 200px; padding:8px; border:1px solid #D1D5DB; border-radius:10px; font-size:15px; }
 .kit { margin-top:10px; padding:10px; background:#F5F7F9; border-radius:10px; display:grid; gap:8px; }
 .vform textarea { padding:12px; font-size:16px; border:1px solid #D1D5DB; border-radius:10px; font-family:inherit; }
+/* 첫 화면 · 입장별로 들어가는 문(12-05) */
+.enter-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0 10px; }
+.enter-door { margin:0; }
+.enter-door button, a.enter-door { display:flex; flex-direction:column; align-items:flex-start; gap:4px; width:100%; height:100%; min-height:150px; padding:14px; border-radius:14px; border:0; color:#fff; font:inherit; text-align:left; cursor:pointer; text-decoration:none; }
+.enter-door.rider button, a.enter-door.rider { background:var(--red); }
+.enter-door.manager button, a.enter-door.manager { background:var(--ink); }
+.enter-mark { font-size:26px; line-height:1; font-weight:800; }
+.enter-door strong { font-size:18px; }
+.enter-what { font-size:12.5px; opacity:.88; line-height:1.45; flex:1; }
+.enter-go { font-weight:700; font-size:14px; }
+.enter-door button:focus-visible, a.enter-door:focus-visible { outline:3px solid #6FA8FF; outline-offset:2px; }
+.card button.link { background:none; border:0; color:var(--sub); text-decoration:underline; font:inherit; font-size:13px; cursor:pointer; padding:8px; }
+@media (max-width:360px) { .enter-grid { grid-template-columns:1fr; } }
