@@ -7,7 +7,7 @@ namespace Hongdal.Branch.Infrastructure;
 // 그사이 새로 생긴 표만, EF가 만드는 것과 같은 꼴로 「없으면 만들기」 한다.
 public static class SchemaAdd
 {
-    public static readonly string[] NewTables = ["region_wish", "boss_application", "supply_request", "check_submission"];
+    public static readonly string[] NewTables = ["region_wish", "boss_application", "supply_request", "check_submission", "rider_application"];
 
     public static void EnsureNewTables(BranchDbContext db)
     {

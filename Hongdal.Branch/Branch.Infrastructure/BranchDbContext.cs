@@ -37,12 +37,14 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
     public DbSet<FixedCost> FixedCosts => Set<FixedCost>();
     public DbSet<RegionWish> RegionWishes => Set<RegionWish>();
     public DbSet<BossApplication> BossApplications => Set<BossApplication>();
+    public DbSet<RiderApplication> RiderApplications => Set<RiderApplication>();   // 기사님 신청(12-05)
     public DbSet<SupplyRequest> SupplyRequests => Set<SupplyRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<BranchOffice>().ToTable("branch").HasIndex(x => x.Number).IsUnique();
         b.Entity<BossApplication>().ToTable("boss_application").HasIndex(x => x.ClientKey);
+        b.Entity<RiderApplication>().ToTable("rider_application").HasIndex(x => x.ClientKey);
         b.Entity<CheckSubmission>().ToTable("check_submission").HasIndex(x => new { x.BranchId, x.Status });
         b.Entity<SupplyRequest>().ToTable("supply_request").HasIndex(x => new { x.BranchId, x.Status });
         b.Entity<RegionWish>().ToTable("region_wish").HasIndex(x => new { x.ClientKey, x.ProvinceCode, x.District });

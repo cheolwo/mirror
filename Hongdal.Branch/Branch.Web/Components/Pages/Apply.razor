@@ -1,0 +1,89 @@
+@page "/apply"
+@inject RiderApplyService A
+@inject IConfiguration Config
+@* 기사님 신청(12-05 사용자): 첫 화면 「기사님」 문 → 여기. 서류 · 계좌는 받지 않고, 지사가 열리면 가입을 따로 안내한다. *@
+<PageTitle>홍달 · 기사님 신청</PageTitle>
+<section class="card narrow join">
+    <h1><img class="title-mark" src="/img/part-tri-light.svg" alt="" /> 홍달 기사님 신청</h1>
+    <p class="sub">주 100~200건 타는 기사님께 맞춘 지사예요. 신청을 남기면 지사가 열릴 때 먼저 연락드려요.</p>
+    <ul class="dots">
+        <li>주 100건을 넘기면 넘긴 건마다 <b>+1,000원</b>(200건까지, 한 주 최대 10만 원)</li>
+        <li>출근 체크 · 결근 연락 · 제재 없어요. 타고 싶은 만큼 타요</li>
+        <li>들어오면 이번 주 건수 · 미션 · 받을 돈을 바로 봐요</li>
+    </ul>
+    @if (Config.GetValue<bool>("Branch:Demo")) { <p class="chip warn">시험 화면이에요 — 진짜 이름 · 전화는 넣지 마세요(새벽 4시에 지워져요)</p> }
+    @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+
+    @if (mine is not null && mine.Status != ApplyStatus.New)
+    {
+        <p class="chip ok">@(mine.Status switch { ApplyStatus.Talking => "지사에서 이야기 나누는 중이에요", ApplyStatus.Invited => "가입 안내를 보내 드렸어요", _ => "이번에는 함께하지 못하게 됐어요" })</p>
+        <p class="sub">바꿀 것이 있으면 놀러오는 방에서 말해 주세요.</p>
+        <form method="post" @formname="apply" @onsubmit="Noop" hidden><AntiforgeryToken /></form>
+    }
+    else
+    {
+        <form method="post" @formname="apply" @onsubmit="Noop" class="vform">
+            <AntiforgeryToken />
+            <div class="box"><strong>개인정보 수집 · 이용 안내</strong> <span class="chip warn">문구 확인 필요</span>
+                <p class="sub">모으는 것: 이름, 휴대폰, 타고 싶은 지역, 배달 경험. 쓰는 곳: 지사가 열릴 때 연락 · 상담. 보관: 신청한 날부터 1년(그 전에 지워 달라고 하면 바로 지움). 이름 · 휴대폰은 암호화해서 두고 대표와 그 동네 지사장만 봐요. 동의하지 않을 수 있지만 그러면 신청할 수 없어요.</p></div>
+            <label class="check"><input type="checkbox" name="Privacy" value="true" checked="@(mine is not null)" required /> 동의합니다(필수)</label>
+
+            <h2>나</h2>
+            <label>이름 <input name="Name" maxlength="30" value="@f.Name" autocomplete="name" required /></label>
+            <label>휴대폰 <input name="Phone" inputmode="tel" maxlength="13" value="@f.Phone" placeholder="010-0000-0000" autocomplete="tel" required /></label>
+
+            <h2>타고 싶은 동네</h2>
+            <label>시 · 도
+                <select name="Province">@foreach (var (pc, pn) in RegionMap.Provinces) { <option value="@pc" selected="@(pc == (f.Province ?? "11"))">@pn</option> }</select></label>
+            <label>구 · 시 · 군 <input name="District" maxlength="30" value="@f.District" placeholder="예: 중랑구, 구리시" required /></label>
+
+            <h2>배달</h2>
+            <p>한 주에 보통 몇 건 타세요?</p>
+            <div class="picks">@foreach (var b in RegionMap.Bands) { <label class="pick"><input type="radio" name="Band" value="@b" checked="@(b == (f.Band ?? "100~200건"))" /><span><b>@b</b></span></label> }</div>
+            <p>지금은</p>
+            <div class="picks">@foreach (var x in RegionMap.Currents) { <label class="pick"><input type="radio" name="Current" value="@x" checked="@(x == (f.Current ?? RegionMap.Currents[0]))" /><span><b>@x</b></span></label> }</div>
+            <p>주로 타는 때(여러 개)</p>
+            <div class="row gap wrap">@foreach (var t in RegionMap.TimeSlots) { <label class="check"><input type="checkbox" name="Times" value="@t" checked="@f.Times.Contains(t)" /> @t</label> }</div>
+            <p>탈 것</p>
+            <div class="picks">@foreach (var v in RiderApplyService.Vehicles) { <label class="pick"><input type="radio" name="Vehicle" value="@v" checked="@(v == (f.Vehicle ?? RiderApplyService.Vehicles[0]))" /><span><b>@v</b></span></label> }</div>
+            <p>언제부터</p>
+            <div class="row gap wrap">@foreach (var s in RiderApplyService.Starts) { <label class="check"><input type="radio" name="StartWhen" value="@s" checked="@(s == (f.StartWhen ?? RiderApplyService.Starts[0]))" /> @s</label> }</div>
+            <label>하고 싶은 말(선택) <textarea name="Note" maxlength="300" rows="3" placeholder="궁금한 것 · 함께 타고 싶은 분 등 편하게">@f.Note</textarea></label>
+            <button class="btn red wide">@(mine is null ? "기사님 신청 남기기" : "신청 고치기")</button>
+            <p class="sub small">지금은 연락받을 곳만 받아요. 서류 · 정산 계좌는 지사가 열린 뒤 가입할 때 따로 안내드려요.</p>
+        </form>
+    }
+</section>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    [SupplyParameterFromQuery(Name = "gu")] private string? Gu { get; set; }
+    [SupplyParameterFromQuery(Name = "prov")] private string? Prov { get; set; }
+    private RiderApplication? mine;
+    private ApplyForm f = new(null, null, "11", null, null, null, [], null, null, null, false);
+    private string? message; private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Http is null) return;
+        var key = Http.Request.Cookies["hd_apply"] ?? "";
+        if (HttpMethods.IsPost(Http.Request.Method))
+        {
+            if (key.Length is 0 or > 64)
+            {
+                key = Guid.NewGuid().ToString("N");
+                Http.Response.Cookies.Append("hd_apply", key, new CookieOptions { HttpOnly = true, Secure = Http.Request.IsHttps, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromDays(365), IsEssential = true });
+            }
+            var r = Http.Request.Form;
+            string? V(string k) => r[k].FirstOrDefault();
+            f = new ApplyForm(V("Name"), V("Phone"), V("Province"), V("District"), V("Band"), V("Current"), r["Times"].Where(t => t is not null).Select(t => t!).ToArray(),
+                V("Vehicle"), V("StartWhen"), V("Note"), V("Privacy") == "true");
+            var err = await A.SubmitAsync(key, f);
+            (message, error) = err is null ? ("신청을 받았어요. 지사가 열리면 먼저 연락드릴게요. 이 기기에서 다시 열면 고칠 수 있어요.", false) : (err, true);
+        }
+        mine = await A.MineAsync(key);
+        if (mine is not null && !error) f = A.FormOf(mine);
+        else if (mine is null && !HttpMethods.IsPost(Http.Request.Method))
+            f = f with { Province = Prov is not null && RegionMap.Provinces.ContainsKey(Prov) ? Prov : "11", District = Gu };
+    }
+    private void Noop() { }
+}

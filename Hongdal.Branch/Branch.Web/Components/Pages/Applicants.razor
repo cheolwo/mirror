@@ -1,0 +1,53 @@
+@page "/applicants"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject RiderApplyService A
+@* 기사님 신청 보기(12-05 사용자): 대표는 전부, 지사장은 자기 지사 구에 들어온 신청만(서버에서 거름). *@
+<PageTitle>홍달 · 기사님 신청</PageTitle>
+<h1>기사님 신청 <small class="sub">@rows.Count(r => r.Status == ApplyStatus.New)건 새로</small></h1>
+<p class="sub">신청 링크: <a href="/apply">hongdal.kr/apply</a> · 첫 화면 「기사님」 문으로 와요. 이름 · 휴대폰은 대표와 그 동네 지사장 화면에서만 보여요.</p>
+@if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+<section class="card">
+    @if (rows.Count == 0) { <p class="sub">아직 신청이 없어요.</p> }
+    @foreach (var r in rows)
+    {
+        <div class="supply">
+            <div class="row between wrap"><b>@r.Name <small class="sub">@RegionMap.Provinces.GetValueOrDefault(r.Province) @r.District</small></b>
+                <span class="chip @(r.Status == ApplyStatus.Invited ? "ok" : r.Status == ApplyStatus.New ? "warn" : "")">@Label(r.Status)</span></div>
+            <ul class="list kv">
+                <li><span class="sub">휴대폰</span><a href="tel:@r.Phone">@r.Phone</a></li>
+                <li><span class="sub">배달</span><span>@r.Band · @r.Current · @r.Times</span></li>
+                <li><span class="sub">탈 것 · 시작</span><span>@r.Vehicle · @r.StartWhen</span></li>
+                @if (r.Note is not null) { <li><span class="sub">하고 싶은 말</span><span>@r.Note</span></li> }
+                <li><span class="sub">신청</span><span>@Kst.ToKst(r.CreatedAtUtc).ToString("MM.dd HH:mm")</span></li>
+            </ul>
+            <form method="post" @formname="@($"ap{r.Id}")" @onsubmit="Noop" class="row gap wrap">
+                <AntiforgeryToken /><input type="hidden" name="Id" value="@r.Id" />
+                <input name="Memo" maxlength="200" value="@r.OwnerMemo" placeholder="메모(신청한 분은 못 봐요)" class="grow" />
+                <button class="btn small ghost" name="to" value="Talking">이야기 중</button>
+                <button class="btn small" name="to" value="Invited">가입 안내 보냄</button>
+                <button class="btn small ghost" name="to" value="Declined">이번엔 아님</button>
+            </form>
+        </div>
+    }
+</section>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private List<ApplyView> rows = [];
+    private string? message; private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        var form = HttpMethods.IsPost(Http!.Request.Method) ? Http.Request.Form : null;
+        if (form is not null && long.TryParse(form["Id"], out var id) && Enum.TryParse<ApplyStatus>(form["to"], out var st))
+        {
+            try { await A.SetStatusAsync(actor, id, st, form["Memo"]); message = $"{Label(st)}(으)로 바꿨어요."; }
+            catch (InvalidOperationException e) { (message, error) = (e.Message, true); }
+        }
+        try { rows = await A.ListAsync(actor); }
+        catch (UnauthorizedAccessException e) { (message, error) = (e.Message, true); }
+    }
+    private static string Label(ApplyStatus s) => s switch { ApplyStatus.Talking => "이야기 중", ApplyStatus.Invited => "가입 안내 보냄", ApplyStatus.Declined => "이번엔 아님", _ => "새 신청" };
+    private void Noop() { }
+}

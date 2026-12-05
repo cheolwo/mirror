@@ -70,6 +70,7 @@ IAccountNameChecker accountChecker = !string.IsNullOrWhiteSpace(pb["LinkId"]) &&
 builder.Services.AddSingleton(accountChecker);
 builder.Services.AddScoped<BranchServices>();
 builder.Services.AddScoped<RegionMap>();
+builder.Services.AddScoped<RiderApplyService>();  // 기사님 신청(12-05)
 builder.Services.AddScoped<BossService>();     // 지사장 신청 · 명함과 스티커 보내기      // 지역 고르기(3D 지도) · 희망 신청
 if (demo) builder.Services.AddSingleton<IDiscordPoster, Hongdal.Branch.Web.NoDiscordPoster>();     // 시험 화면에서는 디스코드로 아무것도 안 보냄
 else builder.Services.AddHttpClient<IDiscordPoster, DiscordPoster>(c => c.Timeout = TimeSpan.FromSeconds(10));
@@ -138,7 +139,7 @@ if (publicOnly)
     app.Use(async (ctx, next) =>
     {
         var path = ctx.Request.Path.Value ?? "/";
-        var open = path == "/" || path == "/privacy" || path == "/map" || path.StartsWith("/map/") || path == "/boss" || path.StartsWith("/b/") || path == "/not-found" || path == "/Error"
+        var open = path == "/" || path == "/privacy" || path == "/map" || path.StartsWith("/map/") || path == "/boss" || path == "/apply" || path.StartsWith("/b/") || path == "/not-found" || path == "/Error"
                    || path.StartsWith("/_framework/") || path.StartsWith("/_content/") || Path.HasExtension(path);
         if (open) { await next(); return; }
         ctx.Response.Redirect("/");

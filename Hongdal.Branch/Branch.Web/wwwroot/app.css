@@ -383,3 +383,6 @@ ul.plain { padding-left:18px; line-height:1.7; }
 .rate-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0 6px; }
 .rate-grid > div { background:#F5F7F9; border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; }
 .rate-v { font-size:28px; font-weight:800; line-height:1.2; color:var(--sub); }
+/* 기사님 신청(12-05) */
+.title-mark { width:28px; height:22px; vertical-align:-3px; margin-right:2px; }
+.join ul.dots { display:block; margin:6px 0 12px; padding-left:18px; } .join ul.dots li { margin:3px 0; font-size:14px; }

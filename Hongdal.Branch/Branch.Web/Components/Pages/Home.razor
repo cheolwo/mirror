@@ -30,7 +30,7 @@
                 </a>
             }
         </div>
-        <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p>
+        @if (!publicOnly) { <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p> }
         @if (demo)
         {
             <p class="sub small center">지금은 시험 화면이에요. 로그인 화면에서 시험 계정(대표 · 지사장 · 기사님)을 누르면 바로 들어가요.</p>
@@ -82,11 +82,13 @@
     private bool signedIn;
     private List<BranchServices.HangoutRoom> rooms = [];
     private bool demo => Config.GetValue<bool>("Branch:Demo");
+    // 소개만 여는 단계에선 로그인 화면이 닫혀 있으니 로그인 버튼도 숨긴다(Program.cs의 publicOnly와 같은 조건)
+    private bool publicOnly => Config.GetValue<bool>("Branch:PublicOnly") && !demo;
     private sealed record Door(string Css, string Icon, string Title, string What, string Go, string Href);
     // 입장별 문(12-05): 로그인 전에는 신청으로 — 기사님 △ → 가입 신청, 지사장 □ → 지사장 신청. 로그인한 사람은 위에서 자기 화면으로 보냄.
     private static readonly Door[] Doors =
     [
-        new("rider", "/img/part-tri-light.svg", "기사님", "주 100~200건 타는 분께 맞춘 지사예요. 들어오면 이번 주 건수 · 미션 · 받을 돈을 바로 봐요.", "가입 신청", "/join"),
+        new("rider", "/img/part-tri-light.svg", "기사님", "주 100~200건 타는 분께 맞춘 지사예요. 들어오면 이번 주 건수 · 미션 · 받을 돈을 바로 봐요.", "기사님 신청", "/apply"),
         new("manager", "/img/part-sq-light.svg", "지사장", "우리 동네에 홍달 지사를 열어요. 승인되면 명함 · 스티커를 보내 드려요.", "지사장 신청", "/boss"),
     ];
 
