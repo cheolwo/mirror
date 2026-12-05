@@ -833,3 +833,96 @@ public class MonthMoneyServiceTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => h.Services.SetInsurancePercentAsync(Harness.Owner, 11));
     }
 }
+
+// 12-05 지역 고르기: 지역 · 주 건수 구간만 받고, 같은 브라우저의 같은 지역은 한 번만 센다. 대표만 집계를 본다.
+public class RegionMapTests
+{
+    private static (BranchDbContext, Microsoft.Data.Sqlite.SqliteConnection) Db()
+    {
+        var conn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:"); conn.Open();
+        var db = new BranchDbContext(new DbContextOptionsBuilder<BranchDbContext>().UseSqlite(conn).Options);
+        db.Database.EnsureCreated(); RegionMap.EnsureTable(db);
+        db.Branches.Add(new BranchOffice { Id = 1, BusinessId = 1, Number = 1, Name = "중랑", Districts = "중랑구", Status = BranchStatus.Open });
+        db.SaveChanges();
+        return (db, conn);
+    }
+
+    [Fact]
+    public async Task Wish_is_validated_and_counted_once_per_place()
+    {
+        var (db, conn) = Db(); using var _c = conn; using var _d = db;
+        var map = new RegionMap(db, TimeProvider.System);
+        Assert.Null(await map.AddAsync("k1", "11", "중랑구", "100~200건", ["저녁", "아무거나"], "배민커넥트"));
+        Assert.Null(await map.AddAsync("k1", "11", "중랑구", "200건 넘게", ["주말"], "배민커넥트"));   // 같은 곳 → 바꿈
+        Assert.NotNull(await map.AddAsync("k1", "31", "중랑구", "100~200건", [], "배민커넥트"));     // 경기에 서울 구 → 안 됨
+        Assert.NotNull(await map.AddAsync("k1", "99", null, "100~200건", [], "배민커넥트"));
+        Assert.NotNull(await map.AddAsync("k1", "11", null, "300건", [], "배민커넥트"));
+        var mine = await map.MineAsync("k1");
+        Assert.Single(mine);
+        Assert.Equal("200건 넘게", mine[0].WeeklyBand);
+        Assert.Equal("주말", mine[0].Times);
+
+        var owner = await map.OwnerAsync(new Actor(1, Role.Owner, null, null, "대표"));
+        Assert.Equal(1, owner.Total);
+        Assert.Equal(1, owner.Branches.Single().Wishes);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => map.OwnerAsync(new Actor(2, Role.Manager, 1, null, "지사장")));
+    }
+
+    [Fact]
+    public async Task Ensure_table_adds_to_existing_db_and_limits_per_browser()
+    {
+        var (db, conn) = Db(); using var _c = conn; using var _d = db;
+        db.Database.ExecuteSqlRaw("DROP TABLE region_wish");
+        RegionMap.EnsureTable(db); RegionMap.EnsureTable(db);   // 두 번 불러도 괜찮음
+        var map = new RegionMap(db, TimeProvider.System);
+        var gus = RegionMap.SeoulDistricts.Take(RegionMap.MaxPerClient + 1).ToList();
+        for (var i = 0; i < RegionMap.MaxPerClient; i++) Assert.Null(await map.AddAsync("k", "11", gus[i], "100건 아래", [], "처음 해 봐요"));
+        Assert.NotNull(await map.AddAsync("k", "11", gus[^1], "100건 아래", [], "처음 해 봐요"));
+        var first = (await map.MineAsync("k"))[0];
+        await map.RemoveAsync("other", first.Id);                // 남의 것은 못 지움
+        Assert.Equal(RegionMap.MaxPerClient, (await map.MineAsync("k")).Count);
+        await map.RemoveAsync("k", first.Id);
+        Assert.Equal(RegionMap.MaxPerClient - 1, (await map.MineAsync("k")).Count);
+    }
+}
+
+// 12-05 지사장 신청: 주소까지 암호화해 받고, 같은 브라우저는 고칠 수 있고, 대표만 보고 보낸다.
+public class BossServiceTests
+{
+    [Fact]
+    public async Task Apply_encrypts_and_owner_ships_kit()
+    {
+        using var conn = new SqliteConnection("DataSource=:memory:"); conn.Open();
+        using var db = new BranchDbContext(new DbContextOptionsBuilder<BranchDbContext>().UseSqlite(conn).Options);
+        db.Database.EnsureCreated(); SchemaAdd.EnsureNewTables(db);
+        var p = new FieldProtector(RandomNumberGenerator.GetBytes(32));
+        var b = new BossService(db, p, TimeProvider.System);
+        var f = new BossForm("홍길동", "010-1234-5678", "11", "중랑구", "100~200건", "배민커넥트로 타요", null, null, null, null, "02000", "서울 중랑구 어딘가로 1", "101호", true);
+        Assert.NotNull(await b.SubmitAsync("k", f with { Privacy = false }));
+        Assert.NotNull(await b.SubmitAsync("k", f with { Zip = "12" }));
+        Assert.Null(await b.SubmitAsync("k", f));
+        Assert.Null(await b.SubmitAsync("k", f with { District = "광진구" }));            // 새 신청이면 고치기
+        var row = db.BossApplications.Single();
+        Assert.Equal("광진구", row.District);
+        Assert.DoesNotContain("홍길동", row.NameProtected); Assert.DoesNotContain("어딘가로", row.AddressProtected);
+        Assert.Equal("5678", row.PhoneLast4);
+
+        var owner = new Actor(1, Role.Owner, null, null, "대표");
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => b.ListAsync(new Actor(2, Role.Manager, 1, null, "지사장")));
+        var list = await b.ListAsync(owner);
+        Assert.Equal("홍길동", list.Single().Name); Assert.Equal("홍길동", list.Single().Recipient); Assert.Contains("101호", list.Single().Address);
+        await b.SetStatusAsync(owner, row.Id, BossStatus.Approved, "좋아요");
+        Assert.NotNull(await b.SubmitAsync("k", f));                                      // 상담 시작 뒤에는 못 고침
+        await b.CreateFromApplicationAsync(owner, row.Id, "명함 200 · 기사님 카드 200");
+        var sup = (await b.SuppliesAsync(owner)).Single();
+        Assert.Contains("어딘가로", sup.Address); Assert.Equal("010-1234-5678", sup.Phone);
+        await b.ShipAsync(owner, sup.Id, "1234");
+        Assert.Equal(SupplyStatus.Shipped, (await b.SuppliesAsync(owner)).Single().Status);
+
+        var mgr = new Actor(3, Role.Manager, 1, null, "지사장");
+        Assert.Null(await b.RequestAsync(mgr, "명함 200", "김지사", "010-2222-3333", "02000", "서울 어딘가 2", null));
+        Assert.Single(await b.SuppliesAsync(mgr));                                        // 지사장은 자기 부탁만
+        Assert.Equal("김지사", (await b.LastAddressAsync(mgr))!.Value.Recipient);
+        Assert.Equal(2, (await b.SuppliesAsync(owner)).Count);
+    }
+}

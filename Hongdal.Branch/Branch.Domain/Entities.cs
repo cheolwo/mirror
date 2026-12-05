@@ -433,3 +433,62 @@ public sealed class BranchFeeRule
     public int WeeklyTargetOrders { get; set; }      // 세트 수 × 세트 물량(주). 0 = 목표 모름(깎지 않음)           // 대표가 주마다 더 낼 수 있는 돈(사용자 12-01 13:44 「주 20만~30만 원은 공부 셈 치고」) — 보너스가 수수료 + 이 돈을 넘으면 막음
     public DateTime EffectiveFromUtc { get; set; }
 }
+
+// 지역 고르기(12-05): 기사님이 3D 지도에서 「여기서 타고 싶어요」를 남긴 것. 이름 · 전화 · 위치는 받지 않는다 —
+// 시도 · 구 · 주 건수 구간 · 타는 때 · 지금 소속만. ClientKey는 같은 브라우저가 같은 지역을 두 번 세지 않게 하는 무작위 쿠키 값.
+public sealed class RegionWish
+{
+    public long Id { get; set; }
+    public string ProvinceCode { get; set; } = "";   // 통계청 시도 코드(11 = 서울)
+    public string? District { get; set; }            // 구 이름(서울만, 예: 중랑구)
+    public string WeeklyBand { get; set; } = "";     // 100건 아래 · 100~200건 · 200건 넘게
+    public string Times { get; set; } = "";          // 점심 · 저녁 · 심야 · 주말(쉼표)
+    public string Current { get; set; } = "";        // 배민커넥트 · 다른 협력사 · 처음 해 봐요
+    public string ClientKey { get; set; } = "";
+    public DateTime CreatedAtUtc { get; set; }
+}
+
+// 지사장 신청(12-05 사용자): 「이 동네 지사장 해 보고 싶다」 + 명함 · 스티커 받을 주소. 이름 · 휴대폰 · 주소는 암호화해서 둔다.
+public enum BossStatus { New = 0, Talking = 1, Approved = 2, Declined = 3 }
+public sealed class BossApplication
+{
+    public long Id { get; set; }
+    public string ClientKey { get; set; } = "";       // 같은 브라우저가 이어서 고치기(무작위 쿠키)
+    public BossStatus Status { get; set; }
+    public string? NameProtected { get; set; }
+    public string? PhoneProtected { get; set; }
+    public string? PhoneLast4 { get; set; }
+    public string ProvinceCode { get; set; } = "11";
+    public string? District { get; set; }             // 구(서울) 또는 시 · 군 이름
+    public string WeeklyBand { get; set; } = "";
+    public string Experience { get; set; } = "";      // 배민커넥트 · 다른 협력사 · 처음
+    public string? Note { get; set; }                 // 하고 싶은 말(300자)
+    public string? CardNameProtected { get; set; }    // 명함에 넣을 이름
+    public string? RecipientProtected { get; set; }   // 받는 분
+    public string? ShipPhoneProtected { get; set; }   // 받는 분 연락처
+    public string? ZipCode { get; set; }
+    public string? AddressProtected { get; set; }     // 주소 + 상세주소
+    public string? OwnerMemo { get; set; }
+    public DateTime PrivacyAgreedAtUtc { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime UpdatedAtUtc { get; set; }
+}
+
+// 명함 · 스티커 보내기(지사장 신청을 받아들였을 때, 또는 지사장이 더 필요해서 부탁할 때)
+public enum SupplyStatus { Requested = 0, Shipped = 1, Canceled = 2 }
+public sealed class SupplyRequest
+{
+    public long Id { get; set; }
+    public int? BranchId { get; set; }
+    public long? BossApplicationId { get; set; }
+    public int? RequestedByUserId { get; set; }
+    public string Items { get; set; } = "";           // 「명함 200 · 기사님 카드 200 · …」
+    public string? RecipientProtected { get; set; }
+    public string? PhoneProtected { get; set; }
+    public string? ZipCode { get; set; }
+    public string? AddressProtected { get; set; }
+    public SupplyStatus Status { get; set; }
+    public string? TrackingNo { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public DateTime? ShippedAtUtc { get; set; }
+}

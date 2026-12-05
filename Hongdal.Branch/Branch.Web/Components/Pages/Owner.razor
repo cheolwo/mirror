@@ -5,6 +5,14 @@
 @inject DbBackup Backup
 <PageTitle>홍달 · 대표</PageTitle>
 <h1>대표 · 지사 다섯 곳</h1>
+<section class="card row between wrap">
+    <div><b>지역 · 지사장 한눈에</b> <small class="sub">3D 지도에서 지역별 희망 신청 수와 지사마다 지사장 · 기사님 · 이번 주 건수</small></div>
+    <a class="btn small" href="/map#open" data-enhance-nav="false">지도 열기</a>
+</section>
+<section class="card row between wrap">
+    <div><b>지사장 신청 · 명함 스티커 보내기</b> <small class="sub">새 신청 확인 · 상담 상태 · 받을 주소로 꾸러미 보내기</small></div>
+    <a class="btn small" href="/owner/bosses">열기</a>
+</section>
 @{ var bk = Backup.Read(); }
 <section class="card row between wrap">
     <div><b>매일 백업</b> <small class="sub">새벽 4시 · 최근 @(DbBackup.Keep)일치 보관</small></div>

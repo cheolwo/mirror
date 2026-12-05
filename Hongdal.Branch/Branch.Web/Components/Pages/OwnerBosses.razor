@@ -1,0 +1,102 @@
+@page "/owner/bosses"
+@attribute [Authorize(Roles = "Owner")]
+@inject BossService B
+@* 대표: 지사장 신청 보기 · 상담 상태 · 명함과 스티커 보내기(12-05 사용자) *@
+<PageTitle>홍달 · 지사장 신청 · 보내기</PageTitle>
+<h1>지사장 신청 · 명함 스티커 보내기</h1>
+<p class="sub">신청 링크: <a href="/boss">hongdal.kr/boss</a> · 지역 고르기 지도에서 「지사장 찾는 중」 동네를 누르면 이 신청으로 와요. 이름 · 전화 · 주소는 대표 화면에서만 보여요.</p>
+@if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+
+<section class="card">
+    <h2>보낼 것 · 보낸 것 <small class="sub">지사장이 부탁한 것도 여기에 와요</small></h2>
+    @if (supplies.Count == 0) { <p class="sub">아직 없어요.</p> }
+    @foreach (var s in supplies)
+    {
+        <div class="supply @(s.Status == SupplyStatus.Requested ? "todo" : "")">
+            <div class="row between wrap"><b>@(s.BranchName is not null ? s.BranchName + " 지사장" : "지사장 신청 #" + s.BossApplicationId)</b>
+                <span class="chip @(s.Status == SupplyStatus.Shipped ? "ok" : s.Status == SupplyStatus.Requested ? "warn" : "")">@(s.Status switch { SupplyStatus.Shipped => "보냄", SupplyStatus.Canceled => "취소", _ => "보낼 차례" })</span></div>
+            <p>@s.Items</p>
+            <p class="sub">@s.Recipient · @s.Phone · (@s.Zip) @s.Address</p>
+            @if (s.Status == SupplyStatus.Requested)
+            {
+                <form method="post" @formname="@($"ship{s.Id}")" @onsubmit="Noop" class="row gap wrap">
+                    <AntiforgeryToken /><input type="hidden" name="op" value="ship" /><input type="hidden" name="Id" value="@s.Id" />
+                    <input name="Tracking" maxlength="40" placeholder="송장번호(선택)" class="w200" />
+                    <button class="btn small">보냈어요</button>
+                    <button class="btn small ghost" name="cancel" value="1">취소</button>
+                </form>
+            }
+            else if (s.TrackingNo is not null) { <p class="sub">송장 @s.TrackingNo · @(s.ShippedAtUtc is { } t ? Kst.ToKst(t).ToString("MM.dd") : "")</p> }
+        </div>
+    }
+</section>
+
+<section class="card">
+    <h2>지사장 신청 <small class="sub">@rows.Count(r => r.Status == BossStatus.New)건 새로</small></h2>
+    @if (rows.Count == 0) { <p class="sub">아직 신청이 없어요.</p> }
+    @foreach (var r in rows)
+    {
+        <div class="supply">
+            <div class="row between wrap"><b>@r.Name <small class="sub">@RegionMap.Provinces.GetValueOrDefault(r.Province) @r.District</small></b>
+                <span class="chip @(r.Status == BossStatus.Approved ? "ok" : r.Status == BossStatus.New ? "warn" : "")">@Label(r.Status)</span></div>
+            <ul class="list kv">
+                <li><span class="sub">휴대폰</span><a href="tel:@r.Phone">@r.Phone</a></li>
+                <li><span class="sub">배달</span><span>@r.Band · @r.Experience</span></li>
+                @if (r.Note is not null) { <li><span class="sub">하고 싶은 말</span><span>@r.Note</span></li> }
+                <li><span class="sub">명함 이름</span><span>@r.CardName</span></li>
+                <li><span class="sub">받을 곳</span><span>@r.Recipient · @r.ShipPhone · (@r.Zip) @r.Address</span></li>
+                <li><span class="sub">신청</span><span>@Kst.ToKst(r.CreatedAtUtc).ToString("MM.dd HH:mm") @(r.Supplies > 0 ? $"· 보내기 {r.Supplies}번" : "")</span></li>
+            </ul>
+            <form method="post" @formname="@($"st{r.Id}")" @onsubmit="Noop" class="row gap wrap">
+                <AntiforgeryToken /><input type="hidden" name="op" value="status" /><input type="hidden" name="Id" value="@r.Id" />
+                <input name="Memo" maxlength="200" value="@r.OwnerMemo" placeholder="메모(나만 봐요)" class="grow" />
+                <button class="btn small ghost" name="to" value="Talking">이야기 중</button>
+                <button class="btn small" name="to" value="Approved">지사장으로</button>
+                <button class="btn small ghost" name="to" value="Declined">이번엔 아님</button>
+            </form>
+            @if (r.Status == BossStatus.Approved)
+            {
+                <form method="post" @formname="@($"kit{r.Id}")" @onsubmit="Noop" class="kit">
+                    <AntiforgeryToken /><input type="hidden" name="op" value="kit" /><input type="hidden" name="Id" value="@r.Id" />
+                    <p class="sub">이 주소로 보낼 것(수량을 고치거나 0으로 빼세요)</p>
+                    <div class="row gap wrap">@foreach (var (k, n, d) in BossService.Kit) { <label class="kitq">@n <input type="number" name="@k" min="0" max="2000" step="10" value="@d" /></label> }</div>
+                    <button class="btn small red">보낼 목록에 올리기</button>
+                </form>
+            }
+        </div>
+    }
+</section>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private List<BossView> rows = [];
+    private List<SupplyView> supplies = [];
+    private string? message; private bool error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        if (HttpMethods.IsPost(Http!.Request.Method) && long.TryParse(Http.Request.Form["Id"], out var id))
+        {
+            var form = Http.Request.Form;
+            try
+            {
+                switch (form["op"].ToString())
+                {
+                    case "status" when Enum.TryParse<BossStatus>(form["to"], out var st):
+                        await B.SetStatusAsync(actor, id, st, form["Memo"]); message = $"{Label(st)}(으)로 바꿨어요."; break;
+                    case "kit":
+                        var items = BossService.KitText(BossService.Kit.Select(k => (k.Name, int.TryParse(form[k.Key], out var q) ? Math.Clamp(q, 0, 2000) : 0)));
+                        await B.CreateFromApplicationAsync(actor, id, items); message = "보낼 목록에 올렸어요."; break;
+                    case "ship":
+                        await B.ShipAsync(actor, id, form["Tracking"], form["cancel"] == "1"); message = form["cancel"] == "1" ? "취소했어요." : "보냄으로 표시했어요."; break;
+                }
+            }
+            catch (InvalidOperationException e) { (message, error) = (e.Message, true); }
+        }
+        rows = await B.ListAsync(actor);
+        supplies = await B.SuppliesAsync(actor);
+    }
+    private static string Label(BossStatus s) => s switch { BossStatus.Talking => "이야기 중", BossStatus.Approved => "지사장", BossStatus.Declined => "이번엔 아님", _ => "새 신청" };
+    private void Noop() { }
+}

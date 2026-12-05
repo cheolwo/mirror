@@ -34,10 +34,16 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
     public DbSet<DeliveryImport> DeliveryImports => Set<DeliveryImport>();
     public DbSet<StickerCheck> StickerChecks => Set<StickerCheck>();
     public DbSet<FixedCost> FixedCosts => Set<FixedCost>();
+    public DbSet<RegionWish> RegionWishes => Set<RegionWish>();
+    public DbSet<BossApplication> BossApplications => Set<BossApplication>();
+    public DbSet<SupplyRequest> SupplyRequests => Set<SupplyRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<BranchOffice>().ToTable("branch").HasIndex(x => x.Number).IsUnique();
+        b.Entity<BossApplication>().ToTable("boss_application").HasIndex(x => x.ClientKey);
+        b.Entity<SupplyRequest>().ToTable("supply_request").HasIndex(x => new { x.BranchId, x.Status });
+        b.Entity<RegionWish>().ToTable("region_wish").HasIndex(x => new { x.ClientKey, x.ProvinceCode, x.District });
         b.Entity<CalendarTask>().ToTable("calendar_task").HasIndex(x => new { x.BranchId, x.Day });
         b.Entity<CalendarDone>().ToTable("calendar_done").HasIndex(x => new { x.BranchId, x.Key }).IsUnique();
         b.Entity<DeliveryImport>().ToTable("delivery_import");

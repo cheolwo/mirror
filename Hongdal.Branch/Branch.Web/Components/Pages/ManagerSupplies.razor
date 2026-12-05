@@ -1,0 +1,53 @@
+@page "/manager/supplies"
+@attribute [Authorize(Roles = "Manager,Owner")]
+@inject BossService B
+@* 지사장: 명함 · 기사님 카드 · 배달통 스티커가 더 필요할 때 대표에게 부탁하기 + 받을 주소(12-05 사용자) *@
+<PageTitle>홍달 · 명함 · 스티커 부탁</PageTitle>
+<h1>명함 · 스티커 부탁하기</h1>
+<p class="sub">필요한 만큼 적어 보내면 대표가 받을 주소로 보내 드려요. 주소는 암호화해서 두고 대표만 봐요.</p>
+@if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
+<section class="card narrow" style="margin:0 0 14px">
+    <form method="post" @formname="supply" @onsubmit="Noop" class="vform">
+        <AntiforgeryToken />
+        <div class="row gap wrap">@foreach (var (k, n, d) in BossService.Kit) { <label class="kitq">@n <input type="number" name="@k" min="0" max="2000" step="10" value="0" /></label> }</div>
+        <label>받는 분 <input name="Recipient" maxlength="30" value="@last?.Recipient" required /></label>
+        <label>연락처 <input name="Phone" inputmode="tel" maxlength="13" value="@last?.Phone" placeholder="010-0000-0000" required /></label>
+        <label>우편번호 <input name="Zip" inputmode="numeric" maxlength="5" value="@last?.Zip" required /></label>
+        <label>주소 <input name="Address" maxlength="120" value="@last?.Address" required /></label>
+        <label>상세주소 <input name="Detail" maxlength="80" value="@last?.Detail" /></label>
+        <button class="btn red wide">부탁하기</button>
+    </form>
+</section>
+<section class="card">
+    <h2>내가 부탁한 것</h2>
+    @if (mine.Count == 0) { <p class="sub">아직 없어요.</p> }
+    @foreach (var s in mine.Where(x => Mine(x)))
+    {
+        <div class="supply"><div class="row between wrap"><span>@s.Items</span>
+            <span class="chip @(s.Status == SupplyStatus.Shipped ? "ok" : "warn")">@(s.Status switch { SupplyStatus.Shipped => "보냄" + (s.TrackingNo is null ? "" : " · 송장 " + s.TrackingNo), SupplyStatus.Canceled => "취소", _ => "준비 중" })</span></div>
+            <p class="sub">@Kst.ToKst(s.CreatedAtUtc).ToString("MM.dd") 부탁 · @s.Recipient · (@s.Zip) @s.Address</p></div>
+    }
+</section>
+@code {
+    [CascadingParameter] private HttpContext? Http { get; set; }
+    private List<SupplyView> mine = [];
+    private (string Recipient, string Phone, string? Zip, string Address, string? Detail)? last;
+    private string? message; private bool error; private Actor? actor;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = ActorAccessor.From(Http?.User);
+        if (actor is null) return;
+        if (HttpMethods.IsPost(Http!.Request.Method))
+        {
+            var f = Http.Request.Form;
+            var items = BossService.KitText(BossService.Kit.Select(k => (k.Name, int.TryParse(f[k.Key], out var q) ? Math.Clamp(q, 0, 2000) : 0)));
+            var err = await B.RequestAsync(actor, items, f["Recipient"], f["Phone"], f["Zip"], f["Address"], f["Detail"]);
+            (message, error) = err is null ? ("부탁을 보냈어요. 대표가 보내면 여기에 「보냄」으로 바뀌어요.", false) : (err, true);
+        }
+        mine = await B.SuppliesAsync(actor);
+        last = await B.LastAddressAsync(actor);
+    }
+    private bool Mine(SupplyView s) => !actor!.IsOwner || s.BossApplicationId is null;
+    private void Noop() { }
+}

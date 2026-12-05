@@ -1,0 +1,42 @@
+@page "/map"
+@* 지역 고르기(12-05 사용자): 홍달 로고의 □(우리 동네)를 누르면 3D 지도로 — 전국 → 서울 → 구에서 「여기서 타고 싶어요」.
+   처음엔 서울, 다음 경기 · 인천, 그다음 부산 · 지방. 대표는 같은 지도에서 희망 신청 수와 지사장 상황을 본다.
+   그리기는 wwwroot/js/map3d.js(three.js). 이 페이지로 오는 링크는 data-enhance-nav="false"(스크립트가 돌게). *@
+<PageTitle>홍달 · 지역 고르기</PageTitle>
+
+<div class="row between wrap map-top">
+    <h1>□ 타고 싶은 동네 고르기</h1>
+    <div class="map-modes" id="map-modes" role="group" aria-label="보기" hidden>
+        <button type="button" id="map-rider" aria-pressed="true">기사님</button><button type="button" id="map-owner" aria-pressed="false">대표</button>
+    </div>
+</div>
+
+<section class="map-stage" id="map-stage" aria-label="3D 지역 지도">
+    <div class="map-crumb" id="map-crumb"></div>
+    <div class="map-legend" id="map-legend"></div>
+    <div class="map-hint" id="map-hint">눌러서 들어가기 · 끌어서 돌리기</div>
+    <div class="map-gate" id="map-gate">
+        <div class="map-gate-in">
+            <svg class="map-logo" viewBox="0 0 250 270" role="img" aria-label="홍달 로고: 동그라미, 세모, 네모">
+                <circle cx="125" cy="52" r="40" fill="none" stroke="currentColor" stroke-width="9" />
+                <path d="M125 104 L170 170 L80 170 Z" fill="#E03A3A" />
+                <g class="map-sq" id="map-sq" tabindex="0" role="button" aria-label="네모를 눌러 지역 고르기">
+                    <rect x="70" y="182" width="110" height="68" rx="6" fill="none" stroke="currentColor" stroke-width="9" />
+                    <path d="M86 236 l16-22 12 14 10-10 20 18" fill="none" stroke="#E03A3A" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" />
+                </g>
+            </svg>
+            <p class="map-gate-t">□를 눌러 지도로 들어가요</p>
+            <p class="sub">○ 둥근 마음 · △ 기사님 · □ 우리 동네</p>
+        </div>
+    </div>
+</section>
+
+<div class="map-time" id="map-time" hidden>
+    <label class="map-toggle"><input type="checkbox" id="map-layer" /> 시간대별 사람 수</label>
+    <div class="map-seg" role="group" aria-label="평일 · 주말"><button type="button" id="map-wd" aria-pressed="true">평일</button><button type="button" id="map-we" aria-pressed="false">주말</button></div>
+    <label class="map-hour"><span id="map-hour-t">오후 6시</span><input type="range" id="map-hour" min="0" max="23" step="1" value="18" aria-label="시각" /></label>
+</div>
+<section class="map-panel" id="map-panel" aria-live="polite"></section>
+<form id="map-token" hidden><AntiforgeryToken /></form>
+<p class="sub small">지도: 통계청 센서스용 행정구역경계(2018) · 행정동 경계 vuski/admdongkor(통계청 SGIS, CC BY 4.0). 희망 신청은 지역 · 주 건수 · 타는 때 · 지금 소속만 받아요. 이름 · 전화번호는 받지 않아요.</p>
+<script type="module" src="@Assets["js/map3d.js"]"></script>

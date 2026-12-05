@@ -3,14 +3,23 @@
 @inject BranchServices S
 @inject IConfiguration Config
 @* 로그인한 사람은 자기 화면으로, 아닌 사람에게는 공개 소개 페이지(12-02: 영상 → 놀러오는 방 → 지사를 하나씩). *@
-<PageTitle>홍달 · 배민 기사님들이 모이는 곳</PageTitle>
+<PageTitle>홍달 · 기사님들이 모이는 곳</PageTitle>
 @if (!signedIn)
 {
     <section class="card narrow center intro">
-        <img class="intro-logo" src="icon-512.png" alt="홍달 로고: 동그라미(하늘) · 세모(기사님) · 네모(우리 동네)" width="112" height="112" />
+        <span class="intro-map">
+            <img class="intro-logo" src="icon-512.png" alt="홍달 로고: 동그라미(하늘) · 세모(기사님) · 네모(우리 동네)" width="112" height="112" />
+            <a class="sq-link" href="/map#open" data-enhance-nav="false" aria-label="□ 우리 동네 — 타고 싶은 동네 고르기"></a>
+        </span>
         <h1>홍달</h1>
-        <p class="lead">배민 배달하다 심심할 때 놀러오는 곳</p>
+        <p class="lead">배달하다 심심할 때 놀러오는 곳</p>
         <p class="sub">○ 둥근 마음 · △ 기사님 · □ 우리 동네</p>
+    </section>
+
+    <section class="card narrow">
+        <h2>□ 타고 싶은 동네 고르기</h2>
+        <p class="sub">지도에서 동네를 골라 「여기서 타고 싶어요」를 남겨 주세요. 지금은 서울부터, 다음은 경기 · 인천이에요. 주 100~200건 타는 분께 맞춘 지사예요.</p>
+        <a class="btn red wide" href="/map#open" data-enhance-nav="false">지도 열기</a>
     </section>
 
     <section class="card narrow">
@@ -48,11 +57,11 @@
         <h2>홍달이 지키는 것</h2>
         <ul class="plain">
             <li>기사님은 직원이 아니라 각자 사장님(위탁)이에요. 출근 체크 · 결근 연락 · 제재는 만들지 않아요.</li>
-            <li>위치는 모으지 않아요.</li>
             <li>돈이 나가는 일은 사람이 확인하고 승인해요.</li>
         </ul>
         <h2>앞으로</h2>
         <p>영상으로 만나고, 놀러오는 방에서 이야기하다가, 지사장을 해 보고 싶은 분이 생기면 그 동네에 지사를 하나씩 열어요. 지금은 준비하는 단계예요.</p>
+        <p><a class="btn ghost" href="/boss">△ 우리 동네 지사장 신청하기</a></p>
     </section>
 
     <p class="center sub small"><a href="/privacy">개인정보 처리방침</a></p>

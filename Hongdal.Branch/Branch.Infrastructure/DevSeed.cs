@@ -15,6 +15,26 @@ public static class DevSeed
         db.FixedCosts.Add(new FixedCost { Name = "서버(네이버 클라우드 Micro)", AmountKrw = 16_370, Cycle = CostCycle.Monthly, StartMonth = monthsAgo, Memo = "월 14,882원 + 부가세", CreatedAtUtc = now });
         db.FixedCosts.Add(new FixedCost { Name = "도메인 hongdal.kr", AmountKrw = 17_600, Cycle = CostCycle.Yearly, StartMonth = thisMonth, Memo = "첫해 · 다음 해부터 24,200원", CreatedAtUtc = now });
         db.FixedCosts.Add(new FixedCost { Name = "지사 폰 요금(시험)", AmountKrw = 11_000, Cycle = CostCycle.Monthly, StartMonth = thisMonth, CreatedAtUtc = now });
+        // 지역 고르기 시험 자료(꾸민 값, 12-05): 대표 지도에 색이 보이게 희망 신청 몇 건
+        var wishSeed = new (string Prov, string? Gu, string Band, int N)[] { ("11", "중랑구", "100~200건", 9), ("11", "동대문구", "100~200건", 5), ("11", "광진구", "100건 아래", 4),
+            ("11", "노원구", "100~200건", 4), ("11", "성북구", "200건 넘게", 2), ("11", "강남구", "100~200건", 2), ("11", "관악구", "100건 아래", 2), ("31", null, "100~200건", 7), ("23", null, "100건 아래", 3), ("21", null, "100~200건", 2) };
+        var wn = 0;
+        foreach (var (prov, gu, band, n) in wishSeed)
+            for (var i = 0; i < n; i++)
+                db.RegionWishes.Add(new RegionWish { ProvinceCode = prov, District = gu, WeeklyBand = band, Times = i % 2 == 0 ? "저녁,주말" : "점심,저녁", Current = "배민커넥트", ClientKey = $"seed-{wn++}", CreatedAtUtc = now });
+        // 지사장 신청 시험 자료(꾸민 값, 12-05): 새 신청 하나 · 지사장이 된 신청 하나(보낼 꾸러미 있음)
+        BossApplication Boss(string name, string phone, string gu, BossStatus st, string zip, string addr) => new()
+        {
+            ClientKey = "seed-boss-" + gu, Status = st, NameProtected = protector.Protect("boss.name", name), PhoneProtected = protector.Protect("boss.phone", phone), PhoneLast4 = phone[^4..],
+            ProvinceCode = "11", District = gu, WeeklyBand = "100~200건", Experience = "배민커넥트로 타요", Note = "시험 자료 — 꾸민 신청이에요",
+            CardNameProtected = protector.Protect("boss.card", name), RecipientProtected = protector.Protect("boss.recipient", name), ShipPhoneProtected = protector.Protect("boss.shipphone", phone),
+            ZipCode = zip, AddressProtected = protector.Protect("boss.address", addr), PrivacyAgreedAtUtc = now, CreatedAtUtc = now.AddDays(-2), UpdatedAtUtc = now,
+        };
+        var b1 = Boss("시험 지사장 가", "010-0000-0001", "광진구", BossStatus.New, "00000", "서울 시험구 시험로 1\n101호");
+        var b2 = Boss("시험 지사장 나", "010-0000-0002", "동대문구", BossStatus.Approved, "00000", "서울 시험구 시험로 2\n202호");
+        db.BossApplications.AddRange(b1, b2); db.SaveChanges();
+        db.SupplyRequests.Add(new SupplyRequest { BossApplicationId = b2.Id, Items = "명함 200 · 기사님 카드 200 · 배달통 원방각 스티커 50 · 홀로그램 큰 스티커 20 · 홀로그램 작은 스티커 50",
+            RecipientProtected = b2.RecipientProtected, PhoneProtected = b2.ShipPhoneProtected, ZipCode = b2.ZipCode, AddressProtected = b2.AddressProtected, CreatedAtUtc = now });
         db.CapitalEntries.Add(new CapitalEntry { OnDate = DateOnly.FromDateTime(Kst.ToKst(now)).AddDays(-30), Kind = CapitalKind.Deposit, AmountKrw = 14_000_000, Memo = "지사 자본 투입(시험)", CreatedByUserId = 1, CreatedAtUtc = now.AddDays(-30) });
         db.CapitalEntries.Add(new CapitalEntry { OnDate = DateOnly.FromDateTime(Kst.ToKst(now)).AddDays(-20), Kind = CapitalKind.Expense, AmountKrw = 450_000, Memo = "지급보증보험 · 스티커(시험)", CreatedByUserId = 1, CreatedAtUtc = now.AddDays(-20) });
         var names = new[] { (1, "중랑", "표준서울중랑A, 표준서울중랑B", "중랑구", BranchStatus.Open), (2, "동대문", "", "동대문구", BranchStatus.Preparing),
@@ -22,7 +42,7 @@ public static class DevSeed
         foreach (var (n, name, areas, gus, status) in names)
             db.Branches.Add(new BranchOffice { Id = n, BusinessId = 1, Number = n, Name = name, Areas = areas, Districts = gus, Status = status,
                 Intro = n == 1 ? "중랑구 일대 배달 지사 · 배달의민족" : null });
-        db.MissionRules.Add(new MissionRule { Id = 1, Threshold = 100, BonusPerDeliveryKrw = 1_000, EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
+        db.MissionRules.Add(new MissionRule { Id = 1, Threshold = 100, BonusPerDeliveryKrw = 1_000, CapCompleted = 200, EffectiveFromUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) });
 
         db.Users.Add(new AppUser { Id = 1, Login = "owner", Role = Role.Owner, DisplayName = "대표" });
         db.Users.Add(new AppUser { Id = 2, Login = "manager1", Role = Role.Manager, BranchId = 1, DisplayName = "중랑지사장" });

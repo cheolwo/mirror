@@ -69,6 +69,8 @@ IAccountNameChecker accountChecker = !string.IsNullOrWhiteSpace(pb["LinkId"]) &&
     : builder.Environment.IsDevelopment() || demo ? new TestAccountChecker() : new NoAccountChecker();
 builder.Services.AddSingleton(accountChecker);
 builder.Services.AddScoped<BranchServices>();
+builder.Services.AddScoped<RegionMap>();
+builder.Services.AddScoped<BossService>();     // 지사장 신청 · 명함과 스티커 보내기      // 지역 고르기(3D 지도) · 희망 신청
 if (demo) builder.Services.AddSingleton<IDiscordPoster, Hongdal.Branch.Web.NoDiscordPoster>();     // 시험 화면에서는 디스코드로 아무것도 안 보냄
 else builder.Services.AddHttpClient<IDiscordPoster, DiscordPoster>(c => c.Timeout = TimeSpan.FromSeconds(10));
 if (demo) builder.Services.AddHostedService<Hongdal.Branch.Web.DemoResetWorker>();
@@ -109,6 +111,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<BranchDbContext>();
     db.Database.EnsureCreated();                                   // 마이그레이션은 운영 DB를 정한 뒤
+    RegionMap.EnsureTable(db);                                     // 12-05 새 표: 운영 DB에도 더함
     var linksFile = Path.Combine(app.Environment.ContentRootPath, "App_Data", "real-links.txt");
     if (app.Environment.IsDevelopment() || demo)
         DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<FieldProtector>(), TimeProvider.System, app.Configuration["Branch:LinksFile"] ?? linksFile);
@@ -134,7 +137,7 @@ if (publicOnly)
     app.Use(async (ctx, next) =>
     {
         var path = ctx.Request.Path.Value ?? "/";
-        var open = path == "/" || path == "/privacy" || path.StartsWith("/b/") || path == "/not-found" || path == "/Error"
+        var open = path == "/" || path == "/privacy" || path == "/map" || path.StartsWith("/map/") || path == "/boss" || path.StartsWith("/b/") || path == "/not-found" || path == "/Error"
                    || path.StartsWith("/_framework/") || path.StartsWith("/_content/") || Path.HasExtension(path);
         if (open) { await next(); return; }
         ctx.Response.Redirect("/");
@@ -216,6 +219,41 @@ app.MapGet("/manager/settlement/transfer.csv", async (HttpContext http, BranchSe
     }
     catch (Exception e) when (e is InvalidOperationException or ScopeViolationException) { return Results.BadRequest(e.Message); }
 }).RequireAuthorization();
+// 지역 고르기(12-05): 3D 지도가 읽는 상태와 희망 신청. 이름 · 전화 · 위치는 받지 않는다 — 같은 브라우저는 무작위 쿠키로만 구별.
+static string WishKey(HttpContext http, bool create)
+{
+    var k = http.Request.Cookies["hd_wish"];
+    if (!string.IsNullOrEmpty(k) && k.Length <= 64) return k;
+    if (!create) return "";
+    k = Guid.NewGuid().ToString("N");
+    http.Response.Cookies.Append("hd_wish", k, new CookieOptions { HttpOnly = true, Secure = http.Request.IsHttps, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromDays(365), IsEssential = true });
+    return k;
+}
+static async Task<object> MapState(HttpContext http, RegionMap map, string key)
+{
+    var actor = Hongdal.Branch.Web.Security.ActorAccessor.From(http.User);
+    var mine = (await map.MineAsync(key)).Select(w => new { w.Id, prov = w.ProvinceCode, gu = w.District, band = w.WeeklyBand, times = w.Times, current = w.Current });
+    return new { branches = await map.BranchesAsync(), mine, owner = actor?.IsOwner == true ? await map.OwnerAsync(actor) : null };
+}
+app.MapGet("/map/people", (AreaPeople people) => Results.Json(new   // 시간대별 사람 수(생활인구) — 서울 행정동, 공개 자료
+{
+    month = people.Month, source = AreaPeople.SourceLine, url = AreaPeople.SourceUrl,
+    dongs = people.Dongs.Select(d => new { c = d.Code, res = d.Residents, wd = d.Weekday, we = d.Weekend }),
+}));
+app.MapGet("/map/state", async (HttpContext http, RegionMap map) => Results.Json(await MapState(http, map, WishKey(http, false))));
+app.MapPost("/map/wish", async (HttpContext http, RegionMap map, IFormCollection form) =>
+{
+    var key = WishKey(http, true);
+    var error = await map.AddAsync(key, form["prov"], form["gu"], form["band"], form["times"].Where(t => t is not null).Select(t => t!), form["current"]);
+    return Results.Json(new { error, state = await MapState(http, map, key) });
+});
+app.MapPost("/map/wish/remove", async (HttpContext http, RegionMap map, IFormCollection form) =>
+{
+    var key = WishKey(http, false);
+    if (long.TryParse(form["id"], out var id)) await map.RemoveAsync(key, id);
+    return Results.Json(new { error = (string?)null, state = await MapState(http, map, key) });
+});
+
 app.MapPost("/account/logout", async (HttpContext http, IFormCollection form) =>
 {
     await http.SignOutAsync();
