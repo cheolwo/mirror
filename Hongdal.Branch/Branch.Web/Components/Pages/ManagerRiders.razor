@@ -2,23 +2,48 @@
 @attribute [Authorize(Roles = "Manager,Owner")]
 @inject BranchServices S
 @inject TimeProvider Clock
+@inject CheckService Checks
 <PageTitle>홍달 · 기사 확인</PageTitle>
 @if (branch is not null)
 {
     <h1>기사 확인 <small class="sub">@branch.Name 지사 · 협력사 사장님 의무사항</small></h1>
-    <p class="sub">배민커넥트비즈 운영 가이드 기준: 운전면허 효력(분기 1회) · 유상운송보험(분기 1회, 기존 라이더도 2026-12-03부터 의무) · 외국인은 F-2 · F-5 · F-6만. 서류 원본은 보관하지 않고 확인한 기록만 남깁니다.
-    범죄경력 조회는 배민(인증사업자)이 라이더 가입 · 재계약 때 하는 일이라 홍달은 회보서를 받지 않아요 <span class="chip warn">계약 때 확인 필요</span></p>
+    <p class="sub">배민커넥트비즈 운영 가이드 기준: 범죄경력(계약 전 한 번 · 회보서) · 운전면허 효력(분기 1회) · 유상운송보험(분기 1회, 기존 라이더도 2026-12-03부터 의무) · 외국인은 F-2 · F-5 · F-6만.
+    기사님이 앱에서 올린 서류는 아래에서 보고 한 번 누르면 바로 기록돼요. 서류 원본은 누르는 순간 지우고 확인한 날 · 결과만 남깁니다.</p>
     @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
     <section class="card row gap wrap stats">
         <div><span class="sub">배달 가능</span><b>@rows.Count(r => r.Overall == EligibilityLevel.Ok)명</b></div>
         <div><span class="sub">곧 확인</span><b class="@(rows.Any(r => r.Overall == EligibilityLevel.Soon) ? "warnText" : "")">@rows.Count(r => r.Overall == EligibilityLevel.Soon)명</b></div>
         <div><span class="sub">배달 중지 · 확인 필요</span><b class="@(rows.Any(r => r.Overall == EligibilityLevel.Blocked) ? "red" : "")">@rows.Count(r => r.Overall == EligibilityLevel.Blocked)명</b></div>
     </section>
+    @if (pending.Count > 0)
+    {
+        <section class="card notice">
+            <h2>기사님이 올린 확인 서류 <span class="chip warn">@(pending.Count)건</span></h2>
+            <form method="post" @formname="subs" @onsubmit="Noop"><AntiforgeryToken />
+            <ul class="list">
+                @foreach (var p in pending)
+                {
+                    <li class="vform">
+                        <div class="row between wrap"><span><b>@p.Label</b> · @CheckService.Name(p.Check.Kind)@(p.Check.Note is null ? "" : $" · {p.Check.Note}")@(p.Check.ValidUntil is { } vu ? $" · 만기 {vu:yy.MM.dd}" : "")</span><span class="sub">@Kst.ToKst(p.Check.SubmittedAtUtc).ToString("MM.dd HH:mm")</span></div>
+                        <div class="row gap wrap">
+                            <a class="btn small ghost" href="/manager/check/doc/@p.Check.Id" target="_blank">서류 보기</a>
+                            <button class="btn small red" name="sub" value="ok:@p.Check.Id">문제 없음 · 확인 끝</button>
+                            <button class="btn small ghost" name="sub" value="redo:@p.Check.Id">다시 올려 달라</button>
+                            <button class="btn small ghost" name="sub" value="bad:@p.Check.Id">문제 있음(배달 중지)</button>
+                        </div>
+                        <input name="why@(p.Check.Id)" maxlength="60" placeholder="다시 올려 달라 · 문제 있음일 때 한 줄(예: 유상운송이 안 보여요)" />
+                    </li>
+                }
+            </ul>
+            </form>
+            <p class="sub">@CheckHint</p>
+        </section>
+    }
     @foreach (var r in rows)
     {
         <section class="card">
             <div class="row between wrap">
-                <h2>@r.Rider.DisplayName @if (r.Rider.Nationality == Nationality.Foreign) { <span class="chip">외국인</span> } <small class="sub">@Mask.Phone(r.Rider.PhoneLast4)</small></h2>
+                <h2>@r.Rider.DisplayName @if (r.Rider.State == RiderState.Onboarding) { <span class="chip">등록 중</span> } @if (r.Rider.Nationality == Nationality.Foreign) { <span class="chip">외국인</span> } <small class="sub">@Mask.Phone(r.Rider.PhoneLast4)</small></h2>
                 @Level(r.Overall)
             </div>
             <ul class="list">
@@ -30,6 +55,7 @@
                     <AntiforgeryToken /><input type="hidden" name="op" value="check" /><input type="hidden" name="RiderId" value="@r.Rider.Id" />
                     <label>무엇
                         <select name="Kind">
+                            <option value="1">범죄경력(회보서 직접 봄 · 한 번)</option>
                             <option value="2">운전면허 효력(efine.go.kr)</option>
                             <option value="3">유상운송보험(증권 · 시간제보험)</option>
                         </select>
@@ -58,6 +84,8 @@
     private BranchOffice? branch;
     private List<BranchServices.RiderStatus> rows = [];
     private DateOnly today;
+    private List<CheckService.PendingRow> pending = [];
+    private const string CheckHint = "볼 것 — 범죄경력: 종사 제한 사유(강력 · 성 · 마약)가 없는지 / 면허: 지금 효력이 있는지(정지 아님) / 보험: 「유상운송용」 · 유효기간 · 대인 한도, 렌탈 · 리스면 운행 권한(계약서)도.";
     private string? message;
     private bool error;
 
@@ -73,7 +101,13 @@
             var f = Http!.Request.Form;
             try
             {
-                if (int.TryParse(f["RiderId"], out var rid) && f["op"] == "check" && Enum.TryParse<ComplianceKind>(f["Kind"], out var kind))
+                if (f["sub"].ToString().Split(':') is [var verdict, var sidText] && long.TryParse(sidText, out var sid))
+                {
+                    var v = verdict switch { "ok" => CheckService.Verdict.Ok, "bad" => CheckService.Verdict.Bad, _ => CheckService.Verdict.Redo };
+                    await Checks.ReviewAsync(actor, sid, v, f[$"why{sid}"]);
+                    message = v switch { CheckService.Verdict.Ok => "확인 끝 — 바로 기록했고 서류는 지웠어요. 기사님 앱에도 「확인 끝」으로 보여요.", CheckService.Verdict.Bad => "문제 있음으로 기록했어요 — 해결될 때까지 배달 중지예요. 서류는 지웠어요.", _ => "다시 올려 달라고 알렸어요. 서류는 지웠어요." };
+                }
+                else if (int.TryParse(f["RiderId"], out var rid) && f["op"] == "check" && Enum.TryParse<ComplianceKind>(f["Kind"], out var kind))
                 {
                     var on = DateOnly.TryParse(f["On"], out var d) ? d : today;
                     DateOnly? until = DateOnly.TryParse(f["Until"], out var u) ? u : null;
@@ -88,9 +122,10 @@
                     error = !RiderEligibility.VisaAllowed(f["Visa"]);
                 }
             }
-            catch (ScopeViolationException e) { message = e.Message; error = true; }
+            catch (Exception e) when (e is ScopeViolationException or InvalidOperationException) { message = e.Message; error = true; }
         }
         rows = await S.RiderStatusesAsync(actor, branch.Id);
+        pending = await Checks.PendingAsync(actor, branch.Id);
     }
 
     private Task Noop() => Task.CompletedTask;

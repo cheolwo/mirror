@@ -146,6 +146,26 @@ public sealed class RiderCompliance
     public int CheckedByUserId { get; set; }
 }
 
+// 기사님이 앱에서 올린 확인 서류(12-05 사용자 「라이더님이 확인하면 전산으로 바로바로」) — 분기마다 다시 확인하는 면허 효력 · 유상운송보험, 한 번 하는 범죄경력.
+// 지사장이 보고 한 번 누르면 RiderCompliance 기록이 생기고 파일은 그 자리에서 지운다(확인한 날 · 결과만 남김).
+public enum CheckSubmitStatus { Pending = 1, Confirmed = 2, Returned = 3, Failed = 4 }
+public sealed class CheckSubmission
+{
+    public long Id { get; set; }
+    public int RiderId { get; set; }
+    public int BranchId { get; set; }
+    public ComplianceKind Kind { get; set; }
+    public CheckSubmitStatus Status { get; set; } = CheckSubmitStatus.Pending;
+    public string? StoredName { get; set; }          // 암호화한 파일(확인하면 null)
+    public string ContentType { get; set; } = "";
+    public DateOnly? ValidUntil { get; set; }        // 보험 만기(기사님이 넣음)
+    public string? Note { get; set; }                // 「시간제보험(배민커넥트)」 · 「개인 유상운송보험」
+    public DateTime SubmittedAtUtc { get; set; }
+    public DateTime? ReviewedAtUtc { get; set; }
+    public int? ReviewedByUserId { get; set; }
+    public string? ReturnReason { get; set; }
+}
+
 // 기사 = 사람 하나, 소속 = 기간 줄. 옮기기는 화요일이 지나기 전 신청 → 수요일 06:00(미션 주 경계)에 바뀐다.
 // 지사 옮기기(사용자 12-01 「이번 주 여기 동네에서 배달하고 싶다 → 일주일 단위로 이동, 별로면 원래 지사로 바로 복귀」).
 //  옮기기: 화요일이 지나기 전 신청 → 다음 수요일 06:00. 복귀: 가능한 바로(지사장이 파트너센터 처리하는 대로).
@@ -298,7 +318,7 @@ public sealed class WeeklySettlement
 public enum JoinStatus { Draft = 1, Submitted = 2, Accepted = 3, Returned = 4 }
 // 정산 방식(기사님이 고름). 일정산은 지사가 먼저 내 드리는 방식이라 시작 전 확인 필요 — 시작 전까지는 주정산으로 지급.
 public enum PayCycle { Weekly = 1, Daily = 2 }
-public enum JoinDocKind { Insurance = 1, License = 2, CriminalRecord = 3 }   // 3은 예전 값 — 더는 받지 않음
+public enum JoinDocKind { Insurance = 1, License = 2, CriminalRecord = 3 }   // 3 = 범죄경력회보서 — 지사장이 「이상 없음」만 확인하고 바로 지운다(12-05 운영 가이드 「협력사 사장님 의무사항」 1번)
 public enum InsuranceKind { None = 0, BaeminHourly = 1, OwnPaidTransport = 2 }
 
 public sealed class JoinApplication

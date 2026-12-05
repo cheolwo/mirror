@@ -95,10 +95,21 @@ public sealed class JoinService(BranchDbContext db, FieldProtector protector, Ti
         await Save(a, 4);
     }
 
-    public async Task AddDocAsync(JoinApplication a, JoinDocKind kind, string contentType, byte[] bytes)
+    public static ComplianceKind ToCompliance(JoinDocKind k) => k switch
+    {
+        JoinDocKind.Insurance => ComplianceKind.PaidTransportInsurance, JoinDocKind.License => ComplianceKind.LicenseValidity, _ => ComplianceKind.CriminalRecord,
+    };
+
+    // 범죄경력회보서는 따로 동의(criminalConsent)를 받아야 올릴 수 있다 — 동의한 때는 감사 기록에 남긴다.
+    public async Task AddDocAsync(JoinApplication a, JoinDocKind kind, string contentType, byte[] bytes, bool criminalConsent = false)
     {
         Editable(a);
         if (bytes.Length == 0) return;
+        if (kind == JoinDocKind.CriminalRecord)
+        {
+            if (!criminalConsent) throw new InvalidOperationException("범죄경력 확인에 동의해야 회보서를 올릴 수 있어요.");
+            db.AuditLogs.Add(new AuditLog { AtUtc = NowUtc, ActorUserId = 0, Action = "join.criminal.consent", Target = $"join:{a.Id}", BranchId = a.BranchId });
+        }
         if (bytes.Length > MaxFileBytes) throw new InvalidOperationException("파일이 너무 커요(6MB까지).");
         if (!AllowedTypes.Contains(contentType)) throw new InvalidOperationException("사진(jpg · png) 또는 PDF만 올릴 수 있어요.");
         foreach (var old in await db.JoinDocuments.Where(d => d.ApplicationId == a.Id && d.Kind == kind).ToListAsync()) Remove(old);
@@ -151,8 +162,9 @@ public sealed class JoinService(BranchDbContext db, FieldProtector protector, Ti
         return (protector.UnprotectBytes("join.doc", await File.ReadAllBytesAsync(Path.Combine(store.Directory, d.StoredName))), d.ContentType);
     }
 
-    // 받기: 명부에 「등록 중」 기사님으로 올리고 로그인 코드를 만든다. 서류는 지사장이 기사 확인에 기록할 때까지 남고, 운행 시작 때 지운다.
-    public async Task<(Rider Rider, string Login, string Code)> AcceptAsync(Actor actor, long appId)
+    // 받기: 명부에 「등록 중」 기사님으로 올리고 로그인 코드를 만든다.
+    // confirmed = 지사장이 받으면서 「확인함」으로 표시한 것 — 그 자리에서 확인 기록이 생기고, 그 서류 파일은 바로 지운다(12-05).
+    public async Task<(Rider Rider, string Login, string Code)> AcceptAsync(Actor actor, long appId, IEnumerable<ComplianceKind>? confirmed = null)
     {
         var a = await db.JoinApplications.FirstOrDefaultAsync(x => x.Id == appId && x.Status == JoinStatus.Submitted) ?? throw new InvalidOperationException("처리할 신청이 없어요.");
         EnsureCanSee(actor, a);
@@ -161,6 +173,7 @@ public sealed class JoinService(BranchDbContext db, FieldProtector protector, Ti
         if (a.Foreign) { rider.Nationality = Nationality.Foreign; rider.VisaType = a.VisaType; }
         if (a.GiftConsent) db.Consents.Add(new RiderConsent { RiderId = rider.Id, Kind = ConsentKind.GiftReceive, Version = BranchServices.GiftConsentVersion, AgreedAtUtc = a.SubmittedAtUtc ?? NowUtc });
         a.Status = JoinStatus.Accepted; a.RiderId = rider.Id; a.UpdatedAtUtc = NowUtc;
+        await RecordChecksAsync(actor, a, rider.Id, branchId, confirmed ?? []);
         await db.SaveChangesAsync();
         var (login, code) = await svc.IssueCodeAsync(actor, rider.Id);
         return (rider, login, code);
@@ -175,7 +188,43 @@ public sealed class JoinService(BranchDbContext db, FieldProtector protector, Ti
         await db.SaveChangesAsync();
     }
 
-    // 확인이 끝난 서류 지우기(운행 시작 뒤 · 지사장이 누름)
+    private async Task<int> RecordChecksAsync(Actor actor, JoinApplication a, int riderId, int branchId, IEnumerable<ComplianceKind> kinds)
+    {
+        var today = DateOnly.FromDateTime(Kst.ToKst(NowUtc));
+        var set = kinds.Where(k => k is ComplianceKind.CriminalRecord or ComplianceKind.LicenseValidity or ComplianceKind.PaidTransportInsurance).Distinct().ToList();
+        var docs = await db.JoinDocuments.Where(d => d.ApplicationId == a.Id).ToListAsync();
+        foreach (var k in set)
+        {
+            db.Compliance.Add(new RiderCompliance
+            {
+                RiderId = riderId, BranchId = branchId, Kind = k, Passed = true, CheckedOn = today, CheckedByUserId = actor.UserId,
+                ValidUntil = k == ComplianceKind.PaidTransportInsurance ? a.InsuranceUntil : null,
+                Note = k switch
+                {
+                    ComplianceKind.CriminalRecord => "회보서 확인 · 파일 지움",
+                    ComplianceKind.PaidTransportInsurance => a.Insurance == InsuranceKind.BaeminHourly ? "가입 때 확인 · 시간제보험(배민커넥트)" : "가입 때 확인 · 개인 유상운송보험 증권",
+                    _ => "가입 때 확인",
+                },
+            });
+            db.AuditLogs.Add(new AuditLog { AtUtc = NowUtc, ActorUserId = actor.UserId, Action = "compliance." + k, Target = $"rider:{riderId}:통과(가입)", BranchId = branchId });
+            foreach (var d in docs.Where(d => ToCompliance(d.Kind) == k)) Remove(d);
+        }
+        return set.Count;
+    }
+
+    // 받은 뒤 남아 있는 서류를 보고 「확인 끝」 — 남은 서류 종류마다 확인 기록을 남기고 파일을 지운다
+    public async Task<int> ConfirmKeptAsync(Actor actor, long appId)
+    {
+        var a = await db.JoinApplications.FirstAsync(x => x.Id == appId);
+        EnsureCanSee(actor, a);
+        if (a.Status != JoinStatus.Accepted || a.RiderId is not { } rid || a.BranchId is not { } bid) throw new InvalidOperationException("받은 신청만 확인할 수 있어요.");
+        var kinds = (await db.JoinDocuments.Where(d => d.ApplicationId == appId).Select(d => d.Kind).ToListAsync()).Select(ToCompliance).ToList();
+        var n = await RecordChecksAsync(actor, a, rid, bid, kinds);
+        await db.SaveChangesAsync();
+        return n;
+    }
+
+    // 기록 없이 서류만 지우기(지사장이 누름)
     public async Task<int> PurgeDocsAsync(Actor actor, long appId)
     {
         var a = await db.JoinApplications.FirstAsync(x => x.Id == appId);

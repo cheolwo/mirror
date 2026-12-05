@@ -82,6 +82,7 @@ builder.Services.AddSingleton(new UploadStore(uploadsDir));     // 가입 서류
 builder.Services.AddScoped<JoinService>();
 builder.Services.AddScoped<DeliveryImporter>();
 builder.Services.AddScoped<StickerService>();
+builder.Services.AddScoped<CheckService>();     // 배달 전 확인 서류(기사님이 올림 → 지사장이 한 번 누름)
 builder.Services.AddSingleton(AreaPeople.Load(Path.Combine(AppContext.BaseDirectory, "Data", "seoul-area-people.json")));
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -196,6 +197,14 @@ app.MapGet("/manager/join/doc/{id:long}", async (HttpContext http, JoinService j
     if (actor is null || actor.Role == Role.Rider) return Results.Forbid();
     try { var (bytes, type) = await join.ReadDocAsync(actor, id); http.Response.Headers.CacheControl = "no-store"; return Results.File(bytes, type); }
     catch (ScopeViolationException) { return Results.Forbid(); }
+}).RequireAuthorization();
+// 기사님이 올린 확인 서류 보기(지사장 · 대표만, 볼 때마다 감사 기록 · 확인하면 지워짐)
+app.MapGet("/manager/check/doc/{id:long}", async (HttpContext http, CheckService checks, long id) =>
+{
+    var actor = Hongdal.Branch.Web.Security.ActorAccessor.From(http.User);
+    if (actor is null || actor.Role == Role.Rider) return Results.Forbid();
+    try { var (bytes, type) = await checks.ReadAsync(actor, id); http.Response.Headers.CacheControl = "no-store"; return Results.File(bytes, type); }
+    catch (ScopeViolationException) { return Results.NotFound(); }
 }).RequireAuthorization();
 // 스티커 확인 사진 보기(지사장 · 대표만, 볼 때마다 감사 기록 · 확인하면 지워짐)
 app.MapGet("/manager/sticker/photo/{id:long}", async (HttpContext http, StickerService st, long id) =>

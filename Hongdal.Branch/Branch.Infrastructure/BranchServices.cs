@@ -1164,6 +1164,9 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
     public async Task<List<RiderStatus>> RiderStatusesAsync(Actor actor, int branchId)
     {
         var riders = await RidersOfBranchAsync(actor, branchId);
+        // 등록 중(운행 전)인 기사님도 함께 — 배달 전 확인을 여기서 끝내야 운행을 시작할 수 있다
+        riders.AddRange(await db.Riders.Where(r => r.State == RiderState.Onboarding && r.HomeBranchId == branchId).OrderBy(r => r.DisplayName).ToListAsync());
+        riders = riders.DistinctBy(r => r.Id).ToList();
         var ids = riders.Select(r => r.Id).ToList();
         var records = await db.Compliance.Where(c => ids.Contains(c.RiderId)).ToListAsync();
         var today = DateOnly.FromDateTime(Kst.ToKst(NowUtc));
@@ -1173,7 +1176,9 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
 
     public async Task RecordComplianceAsync(Actor actor, int riderId, ComplianceKind kind, bool passed, DateOnly checkedOn, DateOnly? validUntil, string? note)
     {
-        var branchId = await BranchOfRiderAsync(riderId, NowUtc) ?? throw new ScopeViolationException("소속 지사가 없는 기사입니다.");
+        var branchId = await BranchOfRiderAsync(riderId, NowUtc)
+            ?? await db.Riders.Where(r => r.Id == riderId && r.State == RiderState.Onboarding).Select(r => r.HomeBranchId).FirstOrDefaultAsync()   // 등록 중이면 등록한 지사
+            ?? throw new ScopeViolationException("소속 지사가 없는 기사입니다.");
         actor.EnsureCanManageBranch(branchId);
         if (actor.Role == Role.Rider) throw new ScopeViolationException("확인은 지사장이 합니다.");
         db.Compliance.Add(new RiderCompliance { RiderId = riderId, BranchId = branchId, Kind = kind, Passed = passed, CheckedOn = checkedOn, ValidUntil = validUntil,

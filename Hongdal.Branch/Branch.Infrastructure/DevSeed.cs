@@ -86,7 +86,7 @@ public static class DevSeed
         var today = DateOnly.FromDateTime(Kst.ToKst(now));
         for (var i = 1; i <= 6; i++)
         {
-            if (false) db.Compliance.Add(new RiderCompliance { RiderId = i, BranchId = 1, Kind = ComplianceKind.CriminalRecord, Passed = true, CheckedOn = today.AddDays(-60), CheckedByUserId = 2, Note = "범죄경력회보서(원본 보관 안 함)" });
+            db.Compliance.Add(new RiderCompliance { RiderId = i, BranchId = 1, Kind = ComplianceKind.CriminalRecord, Passed = true, CheckedOn = today.AddDays(-60), CheckedByUserId = 2, Note = "회보서 확인 · 파일 지움" });
             db.Compliance.Add(new RiderCompliance { RiderId = i, BranchId = 1, Kind = ComplianceKind.LicenseValidity, Passed = true, CheckedOn = today.AddDays(i == 6 ? -100 : -20), CheckedByUserId = 2, Note = "경찰청 안전운전 통합민원" });
             db.Compliance.Add(new RiderCompliance { RiderId = i, BranchId = 1, Kind = ComplianceKind.PaidTransportInsurance, Passed = true, CheckedOn = today.AddDays(-20), ValidUntil = i == 5 ? today.AddDays(9) : today.AddDays(200), CheckedByUserId = 2, Note = i % 2 == 0 ? "시간제보험(배민커넥트)" : "개인 유상운송보험 증권" });
         }

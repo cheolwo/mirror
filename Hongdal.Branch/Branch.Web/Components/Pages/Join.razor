@@ -6,7 +6,7 @@
     @if (app is { Status: JoinStatus.Submitted })
     {
         <p class="chip ok">신청을 받았어요</p>
-        <p>지사장이 서류를 확인하고 있어요. 확인이 끝나면 <strong>앱 아이디와 로그인 코드</strong>를 문자 · 카톡으로 알려 드려요. 그 뒤 <a href="/login">들어가기</a>에서 로그인하면 돼요.</p>
+        <p>지사장이 서류(보험 · 면허 효력 · 범죄경력)를 확인하고 있어요. 확인하는 대로 바로 기록되고, 끝나면 <strong>앱 아이디와 로그인 코드</strong>를 문자 · 카톡으로 알려 드려요. 그 뒤 <a href="/login">들어가기</a>에서 로그인하면 돼요.</p>
         <p class="sub">배민 쪽 라이더 등록도 지사장이 함께 진행해요(보통 1~2일).</p>
         <form method="post" @formname="join" @onsubmit="Noop" hidden><AntiforgeryToken /></form>
     }
@@ -28,7 +28,7 @@
             <form method="post" action="/join?s=1" @formname="join" @onsubmit="Noop" class="vform">
                 <AntiforgeryToken /><input type="hidden" name="op" value="1" />
                 <div class="box"><strong>개인정보 수집 · 이용 안내</strong><span class="chip warn">문구 확인 필요</span>
-                    <p class="sub">모으는 것: 이름, 휴대폰, 배달 지역, 배민커넥트 아이디, 소득 신고 형태, (외국인) 체류자격, 보험 가입 여부 · 만기와 확인 서류. 쓰는 곳: 가입 심사, 배민 협력사 라이더 등록, 정산 · 원천세 신고, 연락. 보관: 소속 기간 + 법에서 정한 기간. 확인 서류는 확인이 끝나면 지워요. 동의하지 않을 수 있지만 그러면 가입할 수 없어요. <a href="/privacy" target="_blank">개인정보 처리방침 전문 ›</a></p></div>
+                    <p class="sub">모으는 것: 이름, 휴대폰, 배달 지역, 배민커넥트 아이디, 소득 신고 형태, (외국인) 체류자격, 보험 가입 여부 · 만기와 확인 서류(보험 증권 · 면허 효력 화면 · 범죄경력회보서 — 회보서는 4단계에서 따로 동의를 받아요). 쓰는 곳: 가입 심사, 배민 협력사 라이더 등록, 정산 · 원천세 신고, 연락. 보관: 소속 기간 + 법에서 정한 기간. 확인 서류는 확인이 끝나면 지워요. 동의하지 않을 수 있지만 그러면 가입할 수 없어요. <a href="/privacy" target="_blank">개인정보 처리방침 전문 ›</a></p></div>
                 <label class="check"><input type="checkbox" name="Privacy" value="true" checked="@(app is not null)" required /> 동의합니다(필수)</label>
                 <label>이름 <input name="Name" maxlength="30" value="@(app is null ? "" : J.Name(app))" autocomplete="name" required /></label>
                 <label>휴대폰 <input name="Phone" inputmode="tel" maxlength="13" value="@(app is null ? "" : J.Phone(app))" placeholder="010-0000-0000" autocomplete="tel" required /></label>
@@ -77,8 +77,16 @@
                     <label>보험 증권 사진 · PDF @DocChip(JoinDocKind.Insurance)<input type="file" name="DocIns" accept="image/*,application/pdf" /></label>
                 </div>
                 <div class="box"><strong>운전면허 효력</strong>
-                    <p class="sub">경찰청 안전운전 통합민원(efine.go.kr)이나 정부24 · 모바일 면허(PASS)에서 「효력 있음」 화면을 찍어 올려 주세요.</p>
+                    <p class="sub">면허증 사진이 아니라 「지금 효력이 있는지」를 확인해요(음주 · 과속 누적으로 정지됐을 수 있어서요). 아래에서 조회한 화면을 찍어 올려 주세요.</p>
+                    <p class="row gap wrap"><a class="btn small ghost" href="https://www.efine.go.kr" target="_blank" rel="noopener">경찰청 안전운전 통합민원 ›</a><a class="btn small ghost" href="https://www.gov.kr" target="_blank" rel="noopener">정부24 ›</a></p>
                     <label>면허 효력 확인 화면 @DocChip(JoinDocKind.License)<input type="file" name="DocLic" accept="image/*,application/pdf" /></label>
+                </div>
+                <div class="box"><strong>범죄경력 확인</strong>
+                    <p class="sub">강력 · 성 · 마약 범죄 전력이 있으면 배달 일을 할 수 없게 정해져 있어서, 배민 협력사는 계약 전에 범죄경력회보서를 꼭 확인해야 해요. 경찰청 사이트에서 본인 인증 후 무료로 바로 뗄 수 있어요(24시간).</p>
+                    <p class="row gap wrap"><a class="btn small ghost" href="https://crims.police.go.kr" target="_blank" rel="noopener">범죄경력회보서 발급하러 가기 ›</a></p>
+                    <label class="check"><input type="checkbox" name="CrimOk" value="true" checked="@docs.Any(d => d.Kind == JoinDocKind.CriminalRecord)" /> 범죄경력 확인에 동의해요 — 지사장은 「이상 없음」만 확인하고, 올린 회보서는 확인하는 순간 지워요(내용은 적지 않아요)</label>
+                    <label>범죄경력회보서 사진 · PDF @DocChip(JoinDocKind.CriminalRecord)<input type="file" name="DocCrim" accept="image/*,application/pdf" /></label>
+                    <p class="sub">발급 용도 고르는 법은 지사장이 알려 드려요 <span class="chip warn">배민 확인 필요</span></p>
                 </div>
                 <p class="sub">서류는 지금 다 못 올려도 돼요. 보험 종류만 고르고 넘어간 뒤, 제출 전에 이 단계로 돌아와 올리거나 지사장에게 직접 보여 주셔도 됩니다. 파일은 암호화해 보관하고 지사장만 봐요(6MB까지).</p>
                 <div class="row gap"><a class="btn ghost" href="/join?s=3">이전</a><button class="btn red grow">저장하고 다음</button></div>
@@ -142,12 +150,12 @@
                         await J.Step3Async(app, f["Baemin"], f["Own"] == "true", f["Slots"].Where(x => x is not null).Select(x => x!), f["Income"] == "2" ? IncomeType.BusinessInvoice : IncomeType.Withholding33, f["Foreign"] == "true", f["Visa"]);
                         moved = true; break;
                     case "4" when app is not null:
-                        foreach (var (name, kind) in new[] { ("DocIns", JoinDocKind.Insurance), ("DocLic", JoinDocKind.License) })
+                        foreach (var (name, kind) in new[] { ("DocIns", JoinDocKind.Insurance), ("DocLic", JoinDocKind.License), ("DocCrim", JoinDocKind.CriminalRecord) })
                             if (f.Files[name] is { Length: > 0 } file)
                             {
                                 if (file.Length > JoinService.MaxFileBytes) throw new InvalidOperationException("파일이 너무 커요(6MB까지).");
                                 using var ms = new MemoryStream(); await file.CopyToAsync(ms);
-                                await J.AddDocAsync(app, kind, file.ContentType, ms.ToArray());
+                                await J.AddDocAsync(app, kind, file.ContentType, ms.ToArray(), f["CrimOk"] == "true");
                             }
                         await J.Step4Async(app, Enum.TryParse<InsuranceKind>(f["Ins"], out var ik) ? ik : InsuranceKind.None, DateOnly.TryParse(f["Until"], out var u) ? u : null);
                         moved = true; break;

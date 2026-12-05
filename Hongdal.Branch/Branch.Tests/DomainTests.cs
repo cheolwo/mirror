@@ -159,7 +159,7 @@ public class EligibilityTests
         Assert.Equal(EligibilityLevel.Blocked, items.Single(i => i.Kind == ComplianceKind.LicenseValidity).Level);       // 분기 넘김
         Assert.Equal(EligibilityLevel.Soon, items.Single(i => i.Kind == ComplianceKind.PaidTransportInsurance).Level);   // 보험 만기 7일 남음
         Assert.Equal(EligibilityLevel.Blocked, RiderEligibility.Check(new Rider { Id = 1 }, [], Today).Select(i => i.Level).Max());
-        Assert.DoesNotContain(RiderEligibility.Check(new Rider { Id = 1 }, [], Today), i => i.Kind == ComplianceKind.CriminalRecord);   // 범죄경력은 배민(인증사업자) 몫
+        Assert.Contains(RiderEligibility.Check(new Rider { Id = 1 }, [], Today), i => i.Kind == ComplianceKind.CriminalRecord && i.Level == EligibilityLevel.Blocked);   // 범죄경력도 협력사 의무(12-05 운영 가이드)
     }
 
     [Theory]

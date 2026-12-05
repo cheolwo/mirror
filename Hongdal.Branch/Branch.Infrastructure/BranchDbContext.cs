@@ -33,6 +33,7 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
     public DbSet<RiderNotice> RiderNotices => Set<RiderNotice>();
     public DbSet<DeliveryImport> DeliveryImports => Set<DeliveryImport>();
     public DbSet<StickerCheck> StickerChecks => Set<StickerCheck>();
+    public DbSet<CheckSubmission> CheckSubmissions => Set<CheckSubmission>();
     public DbSet<FixedCost> FixedCosts => Set<FixedCost>();
     public DbSet<RegionWish> RegionWishes => Set<RegionWish>();
     public DbSet<BossApplication> BossApplications => Set<BossApplication>();
@@ -42,6 +43,7 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
     {
         b.Entity<BranchOffice>().ToTable("branch").HasIndex(x => x.Number).IsUnique();
         b.Entity<BossApplication>().ToTable("boss_application").HasIndex(x => x.ClientKey);
+        b.Entity<CheckSubmission>().ToTable("check_submission").HasIndex(x => new { x.BranchId, x.Status });
         b.Entity<SupplyRequest>().ToTable("supply_request").HasIndex(x => new { x.BranchId, x.Status });
         b.Entity<RegionWish>().ToTable("region_wish").HasIndex(x => new { x.ClientKey, x.ProvinceCode, x.District });
         b.Entity<CalendarTask>().ToTable("calendar_task").HasIndex(x => new { x.BranchId, x.Day });

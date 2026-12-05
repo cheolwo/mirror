@@ -9,7 +9,7 @@ where dotnet >nul 2>nul || (echo dotnet SDK not found. Install .NET 10 SDK first
 "%ADB%" get-state 1>nul 2>nul || (echo Phone not found. Connect USB, turn on USB debugging, unlock the screen. & pause & exit /b 1)
 "%ADB%" reverse tcp:5080 tcp:5080 || (echo adb reverse failed. & pause & exit /b 1)
 set ASPNETCORE_ENVIRONMENT=Development
-set ConnectionStrings__Branch=Data Source=%~dp0Branch.Web\App_Data\phone-trial-v11.db
+set ConnectionStrings__Branch=Data Source=%~dp0Branch.Web\App_Data\phone-trial-v12.db
 echo.
 echo  Starting Hongdal... the phone browser will open http://localhost:5080 in about 25 seconds.
 echo  In Chrome on the phone: menu - "Install app" / "Add to Home screen" to get the Hongdal icon.

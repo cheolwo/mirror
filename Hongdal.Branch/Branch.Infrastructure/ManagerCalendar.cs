@@ -70,6 +70,8 @@ public sealed class ManagerCalendar(BranchDbContext db, BranchServices s, JoinSe
             if (noNick + diffNick > 0) Add(today, new("now:nick", $"닉네임 점검 — 안 정함 {noNick}명 · 이름 다름 {diffNick}명(아침 10시 앱 알림 보냄)", CalKind.Talk, "/manager/roster", false, Checkable: false));
             var stickers = await db.StickerChecks.CountAsync(c => c.BranchId == branchId && c.Status == StickerStatus.Pending);
             if (stickers > 0) Add(today, new("now:sticker", $"스티커 사진 확인 {stickers}건 — 보고 확인 · 다시 찍기", CalKind.Rider, "/manager/gifts", false, Checkable: false));
+            var checkDocs = await db.CheckSubmissions.CountAsync(c => c.BranchId == branchId && c.Status == CheckSubmitStatus.Pending);
+            if (checkDocs > 0) Add(today, new("now:checkdoc", $"기사님이 올린 확인 서류 {checkDocs}건 — 보고 한 번 누르면 기록", CalKind.Rider, "/manager/riders", false, Checkable: false));
             var block = roster.Count(r => r.Rider.State != RiderState.Left && r.Eligibility == EligibilityLevel.Blocked);
             if (block > 0) Add(today, new("now:block", $"배달 전 확인 안 끝난 기사님 {block}명", CalKind.Rider, "/manager/riders", false, Checkable: false));
         }

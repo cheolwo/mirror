@@ -1,8 +1,9 @@
 namespace Hongdal.Branch.Domain;
 
 // 기사님이 지금 배달해도 되는 상태인지 — 배민커넥트비즈 운영 가이드(협력사 사장님 의무사항 · 외국인 라이더 등록)를 그대로 옮긴 판단.
-//  · 범죄경력: 생활물류서비스산업발전법상 조회 의무는 소화물배송대행 「인증사업자」(우아한청년들 등)에 있다 — 배민커넥트 가입 · 재계약 때 배민이 확인.
-//    협력사(홍달)는 기사님께 회보서를 받지 않는다(민감정보). 배민이 매월 주는 법령 · 교육 자료만 공지로 돌린다. 계약 때 다시 확인 필요.
+//  · 범죄경력: 운영 가이드 「협력사 사장님 의무사항」 1번(2026-12-05 확인) — 강력 · 성 · 마약 범죄 전력자는 배달 종사 제한. 계약 전 반드시 범죄경력회보서로 확인
+//    (라이더 본인이 crims.police.go.kr에서 발급 · 제출). 해당되면 신규는 계약 불가, 기존은 1개월 안에 해지. 위반 시 과태료 최대 500만 원.
+//    홍달은 회보서 내용을 적지 않고 「이상 없음 · 확인한 날」만 남기며, 올린 파일은 확인하는 순간 지운다. 한 번 확인(분기 재확인 대상 아님).
 //  · 운전자격: 면허 효력(정지 여부)을 경찰청 안전운전 통합민원에서 — 최소 분기 1회.
 //  · 유상운송보험: 의무(신규 2026-06-03~, 기존 2026-12-03~). 보험증권으로 종류 · 유효기간 · 대인 한도, 또는 파트너센터 시간제보험 — 최소 분기 1회.
 //  · 외국인: F-2 · F-5 · F-6만. 배민커넥트 외국인 서류 등록 완료 → 사장님 채널로 ID 전달(+1영업일) → 운행. 체류 만료 전 갱신.
@@ -30,6 +31,10 @@ public static class RiderEligibility
         var items = new List<EligibilityItem>();
         RiderCompliance? Last(ComplianceKind k) => records.Where(r => r.RiderId == rider.Id && r.Kind == k).OrderByDescending(r => r.CheckedOn).FirstOrDefault();
 
+        var crim = Last(ComplianceKind.CriminalRecord);
+        items.Add(crim is null ? new(ComplianceKind.CriminalRecord, EligibilityLevel.Blocked, "범죄경력 확인 전")
+            : !crim.Passed ? new(ComplianceKind.CriminalRecord, EligibilityLevel.Blocked, "범죄경력 — 배달 종사 제한 사유(계약 불가)")
+            : new(ComplianceKind.CriminalRecord, EligibilityLevel.Ok, $"범죄경력 확인 {crim.CheckedOn:yy.MM.dd}"));
         items.Add(Periodic(Last(ComplianceKind.LicenseValidity), ComplianceKind.LicenseValidity, "운전면허 효력", today));
         items.Add(Periodic(Last(ComplianceKind.PaidTransportInsurance), ComplianceKind.PaidTransportInsurance, "유상운송보험", today));
 

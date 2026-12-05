@@ -3,7 +3,7 @@
 @inject JoinService J
 <PageTitle>홍달 · 가입 신청</PageTitle>
 <h1>가입 신청 <small class="sub">서류 보고 받기 · 돌려보내기</small></h1>
-<p class="sub">받으면 명부에 「등록 중」으로 올라가고 로그인 코드가 나와요. 그다음 <a href="/manager/riders">기사 확인</a>에 확인 결과를 기록 + 배민 파트너센터 라이더 등록 → 명부에서 「운행 시작」. 확인이 끝난 서류는 아래에서 지워 주세요. 가입 주소: <span class="mono">/join</span></p>
+<p class="sub">서류를 보고 <b>확인한 것에 표시</b>한 뒤 「받기」를 누르면 — 명부에 「등록 중」으로 올라가고, 표시한 확인이 그 자리에서 기록되고, 본 서류는 바로 지워져요. 세 가지(범죄경력 · 면허 효력 · 유상운송보험)가 다 끝나고 배민 파트너센터 라이더 등록까지 되면 명부에서 「운행 시작」. 빠진 확인은 <a href="/manager/riders">기사 확인</a>에서 이어서 해요. 가입 주소: <span class="mono">/join</span></p>
 @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
 @if (issued is not null)
 {
@@ -28,6 +28,11 @@
             @foreach (var d in docs) { <a class="btn small ghost" href="/manager/join/doc/@d.Id" target="_blank">@DocName(d.Kind) 보기</a> }
             @if (docs.Count == 0) { <span class="chip warn">올린 서류 없음 — 직접 확인</span> }
         </div>
+        <div class="box"><strong>확인한 것에 표시</strong> <span class="sub">받을 때 바로 기록 · 본 서류는 지워져요</span>
+            <label class="check"><input type="checkbox" name="Ok_@a.Id" value="1" /> 범죄경력 — 회보서 봄 · 종사 제한 사유(강력 · 성 · 마약) 없음 @Has(docs, JoinDocKind.CriminalRecord)</label>
+            <label class="check"><input type="checkbox" name="Ok_@a.Id" value="2" /> 운전면허 — 지금 효력 있음(정지 아님) @Has(docs, JoinDocKind.License)</label>
+            <label class="check"><input type="checkbox" name="Ok_@a.Id" value="3" /> 유상운송보험 — 종류 · 유효기간 · 대인 한도 확인 @Has(docs, JoinDocKind.Insurance)</label>
+        </div>
         <div class="row gap wrap">
             <button class="btn small red" name="act" value="accept:@a.Id">받기(명부에 등록)</button>
             <input name="Note_@a.Id" maxlength="120" placeholder="돌려보낼 때 메모(예: 증권에 유상운송이 안 보여요)" />
@@ -43,7 +48,7 @@
             @foreach (var (a, docs) in kept)
             {
                 <li><span>@J.Name(a) · @foreach (var d in docs) { <a href="/manager/join/doc/@d.Id" target="_blank">@DocName(d.Kind)</a><text> </text> }</span>
-                    <button class="btn small ghost" name="act" value="purge:@a.Id">확인 끝 · 지우기</button></li>
+                    <span class="row gap"><button class="btn small red" name="act" value="confirm:@a.Id">확인 끝 · 기록하고 지우기</button><button class="btn small ghost" name="act" value="purge:@a.Id">기록 없이 지우기</button></span></li>
             }
         </ul>
     </section>
@@ -69,7 +74,12 @@
             {
                 switch (op)
                 {
-                    case "accept": var (r, login, code) = await J.AcceptAsync(actor, id); issued = (login, code); message = $"{r.DisplayName} 명부에 올렸어요."; break;
+                    case "accept":
+                        var oks = Http.Request.Form[$"Ok_{id}"].Select(v => int.TryParse(v, out var k) ? (ComplianceKind)k : 0).Where(k => k != 0).ToList();
+                        var (r, login, code) = await J.AcceptAsync(actor, id, oks); issued = (login, code);
+                        message = $"{r.DisplayName} 명부에 올렸어요. 확인 {oks.Count}가지를 기록했고 본 서류는 지웠어요." + (oks.Count < 3 ? " 남은 확인은 「기사 확인」에서 이어서 해 주세요." : " 배민 파트너센터 등록이 끝나면 명부에서 「운행 시작」.");
+                        break;
+                    case "confirm": var c = await J.ConfirmKeptAsync(actor, id); message = $"확인 {c}가지를 기록하고 서류를 지웠어요."; break;
                     case "return": await J.ReturnAsync(actor, id, Http.Request.Form[$"Note_{id}"]); message = "돌려보냈어요. 기사님이 가입 화면에서 메모를 보고 고쳐 다시 보내요."; break;
                     case "purge": var n = await J.PurgeDocsAsync(actor, id); message = $"서류 {n}개를 지웠어요."; break;
                 }
@@ -80,5 +90,6 @@
         kept = await J.AcceptedWithDocsAsync(actor);
     }
     private static string DocName(JoinDocKind k) => k switch { JoinDocKind.Insurance => "보험 증권", JoinDocKind.License => "면허 효력", _ => "범죄경력회보서" };
+    private static RenderFragment Has(List<JoinDocument> docs, JoinDocKind k) => docs.Any(d => d.Kind == k) ? @<span class="chip ok">서류 올림</span> : @<span class="chip">직접 보여 주기</span>;
     private Task Noop() => Task.CompletedTask;
 }

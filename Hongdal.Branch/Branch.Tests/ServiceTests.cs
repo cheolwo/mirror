@@ -926,3 +926,77 @@ public class BossServiceTests
         Assert.Equal(2, (await b.SuppliesAsync(owner)).Count);
     }
 }
+
+public class CheckSubmissionTests
+{
+    [Fact]
+    public async Task Rider_uploads_manager_taps_and_record_appears_at_once()
+    {
+        using var h = new Harness();
+        var dir = Path.Combine(Path.GetTempPath(), "hd-chk-" + Guid.NewGuid().ToString("N"));
+        var cs = new CheckService(h.Db, h.Protector, new UploadStore(dir), new FixedClock(Harness.Now));
+        var file = new byte[] { 9, 8, 7 };
+        // 기사 06은 면허 확인 기한이 지난 시험 자료
+        Assert.Equal(EligibilityLevel.Blocked, (await h.Services.RiderStatusesAsync(Harness.Manager1, 1)).Single(r => r.Rider.Id == 6).Overall);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cs.SubmitAsync(Harness.Rider(6), ComplianceKind.CriminalRecord, "image/png", file, null, null, false));   // 동의 없이 회보서 못 올림
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "text/html", file, null, null, false));
+        await cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "image/png", file, null, null, false);
+        await cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "image/png", file, null, null, false);                                                    // 다시 올리면 바뀜
+        var id = Assert.Single(await cs.PendingAsync(Harness.Manager1, 1)).Check.Id;
+        Assert.Single(Directory.GetFiles(dir));
+        await Assert.ThrowsAsync<ScopeViolationException>(() => cs.PendingAsync(Harness.Manager2, 1));
+        await Assert.ThrowsAsync<ScopeViolationException>(() => cs.ReadAsync(Harness.Manager2, id));
+        await Assert.ThrowsAsync<ScopeViolationException>(() => cs.ReviewAsync(Harness.Rider(6), id, CheckService.Verdict.Ok, null));
+        Assert.Equal(file, (await cs.ReadAsync(Harness.Manager1, id)).Bytes);
+
+        await cs.ReviewAsync(Harness.Manager1, id, CheckService.Verdict.Ok, null);
+        Assert.Empty(Directory.GetFiles(dir));                                                                                                                          // 누르는 순간 파일 지움
+        Assert.Equal(EligibilityLevel.Ok, (await h.Services.RiderStatusesAsync(Harness.Manager1, 1)).Single(r => r.Rider.Id == 6).Overall);                             // 바로 「확인 끝」
+        Assert.Contains(h.Db.RiderNotices, n => n.RiderId == 6 && n.Key == "check:2");
+        Assert.Empty(await cs.PendingAsync(Harness.Manager1, 1));
+
+        // 다시 올려 달라 → 기록 없음 · 문제 있음 → 배달 중지
+        await cs.SubmitAsync(Harness.Rider(1), ComplianceKind.PaidTransportInsurance, "application/pdf", file, new DateOnly(2027, 6, 1), "개인 유상운송보험", false);
+        var id2 = Assert.Single(await cs.PendingAsync(Harness.Manager1, 1)).Check.Id;
+        var before = h.Db.Compliance.Count();
+        await cs.ReviewAsync(Harness.Manager1, id2, CheckService.Verdict.Redo, "유상운송이 안 보여요");
+        Assert.Equal(before, h.Db.Compliance.Count());
+        Assert.Equal(CheckSubmitStatus.Returned, (await cs.MyLatestAsync(Harness.Rider(1)))[ComplianceKind.PaidTransportInsurance].Status);
+        await cs.SubmitAsync(Harness.Rider(1), ComplianceKind.PaidTransportInsurance, "application/pdf", file, new DateOnly(2027, 6, 1), null, false);
+        var id3 = Assert.Single(await cs.PendingAsync(Harness.Manager1, 1)).Check.Id;
+        await cs.ReviewAsync(Harness.Manager1, id3, CheckService.Verdict.Bad, null);
+        Assert.Equal(EligibilityLevel.Blocked, (await h.Services.RiderStatusesAsync(Harness.Manager1, 1)).Single(r => r.Rider.Id == 1).Overall);
+        Assert.Empty(Directory.GetFiles(dir));
+    }
+
+    [Fact]
+    public async Task Accept_with_checks_records_all_three_and_deletes_files_so_rider_can_start()
+    {
+        using var h = new Harness();
+        var dir = Path.Combine(Path.GetTempPath(), "hd-joinchk-" + Guid.NewGuid().ToString("N"));
+        var j = new JoinService(h.Db, h.Protector, new FixedClock(Harness.Now), h.Services, new UploadStore(dir));
+        var (app, _) = await j.Step1Async(null, true, "김철수", "010-2222-3333");
+        await j.Step2Async(app, 1, null);
+        await j.Step3Async(app, null, true, ["dinner"], IncomeType.Withholding33, false, null);
+        var png = new byte[] { 1, 2, 3 };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => j.AddDocAsync(app, JoinDocKind.CriminalRecord, "image/png", png));                  // 동의 먼저
+        await j.AddDocAsync(app, JoinDocKind.CriminalRecord, "image/png", png, criminalConsent: true);
+        await j.AddDocAsync(app, JoinDocKind.License, "image/png", png);
+        await j.AddDocAsync(app, JoinDocKind.Insurance, "image/png", png);
+        await j.Step4Async(app, InsuranceKind.OwnPaidTransport, new DateOnly(2027, 3, 1));
+        await j.SubmitAsync(app, true, false);
+        Assert.Equal(3, Directory.GetFiles(dir).Length);
+
+        // 두 가지만 표시하고 받음 → 그 둘은 기록 + 파일 지움, 하나는 남음 → 운행 시작 못 함
+        var (rider, _, _) = await j.AcceptAsync(Harness.Manager1, app.Id, [ComplianceKind.CriminalRecord, ComplianceKind.LicenseValidity]);
+        Assert.Single(Directory.GetFiles(dir));
+        Assert.Contains(await h.Services.RiderStatusesAsync(Harness.Manager1, 1), r => r.Rider.Id == rider.Id && r.Overall == EligibilityLevel.Blocked);   // 등록 중 기사님도 기사 확인에 보임
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.ActivateAsync(Harness.Manager1, rider.Id));
+        await Assert.ThrowsAsync<ScopeViolationException>(() => j.ConfirmKeptAsync(Harness.Manager2, app.Id));
+        Assert.Equal(1, await j.ConfirmKeptAsync(Harness.Manager1, app.Id));
+        Assert.Empty(Directory.GetFiles(dir));
+        Assert.Equal(new DateOnly(2027, 3, 1), h.Db.Compliance.Single(c => c.RiderId == rider.Id && c.Kind == ComplianceKind.PaidTransportInsurance).ValidUntil);
+        await h.Services.ActivateAsync(Harness.Manager1, rider.Id);                                                                                    // 세 가지 끝 → 운행 시작
+        Assert.DoesNotContain(h.Db.Compliance.Where(c => c.RiderId == rider.Id), c => c.Note != null && c.Note.Contains("김철수"));
+    }
+}
