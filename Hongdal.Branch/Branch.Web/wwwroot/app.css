@@ -132,7 +132,7 @@ h3 { margin:14px 0 4px; font-size:16px; }
 .picks { display:flex; flex-direction:column; gap:8px; }
 .vform label.pick { flex-direction:row; align-items:center; gap:10px; border:1px solid #D1D5DB; border-radius:12px; padding:12px; background:#fff; }
 .pick span { display:flex; flex-direction:column; } .pick small { color:#6B7280; } .pick:has(input:checked) { border-color:#E03A3A; box-shadow:0 0 0 2px rgba(224,58,58,.15); }
-.grow { flex:1; } .btn.wide { display:block; width:100%; text-align:center; box-sizing:border-box; }
+.grow { flex:1; } .btn.wide { display:flex; align-items:center; justify-content:center; width:100%; text-align:center; box-sizing:border-box; }
 @media (max-width:640px) { .card.narrow { margin:8px auto; } }
 
 /* 내 정보 — 받을 돈 먼저 */

@@ -1,5 +1,6 @@
 @page "/apply"
 @inject RiderApplyService A
+@inject RegionMap Map
 @inject IConfiguration Config
 @* 기사님 신청(12-05 사용자): 첫 화면 「기사님」 문 → 여기. 서류 · 계좌는 받지 않고, 지사가 열리면 가입을 따로 안내한다. *@
 <PageTitle>홍달 · 기사님 신청</PageTitle>
@@ -33,6 +34,9 @@
             <label>휴대폰 <input name="Phone" inputmode="tel" maxlength="13" value="@f.Phone" placeholder="010-0000-0000" autocomplete="tel" required /></label>
 
             <h2>타고 싶은 동네</h2>
+            @if (!string.IsNullOrWhiteSpace(f.District)) { <p class="chip ok">고른 동네: @RegionMap.Provinces.GetValueOrDefault(f.Province ?? "11") @f.District</p> }
+            <a class="btn wide" href="/map?for=apply#open" data-enhance-nav="false">□ 지도에서 동네 고르기</a>
+            <p class="sub small">지도에서 구를 누르면 동별 사람 수 · 디오라마를 보고 「이 동네로 신청」을 누를 수 있어요. 아래에 직접 적어도 돼요.</p>
             <label>시 · 도
                 <select name="Province">@foreach (var (pc, pn) in RegionMap.Provinces) { <option value="@pc" selected="@(pc == (f.Province ?? "11"))">@pn</option> }</select></label>
             <label>구 · 시 · 군 <input name="District" maxlength="30" value="@f.District" placeholder="예: 중랑구, 구리시" required /></label>
@@ -78,6 +82,9 @@
             f = new ApplyForm(V("Name"), V("Phone"), V("Province"), V("District"), V("Band"), V("Current"), r["Times"].Where(t => t is not null).Select(t => t!).ToArray(),
                 V("Vehicle"), V("StartWhen"), V("Note"), V("Privacy") == "true");
             var err = await A.SubmitAsync(key, f);
+            // 대표 지도의 「희망 신청」 수에도 잡히게 같은 동네를 희망 지역으로 남긴다(서울 구가 아니면 시 · 도 단위로)
+            if (err is null)
+                await Map.AddAsync(key, f.Province, f.Province == "11" && RegionMap.SeoulDistricts.Contains(f.District?.Trim() ?? "") ? f.District : null, f.Band, f.Times, f.Current);
             (message, error) = err is null ? ("신청을 받았어요. 지사가 열리면 먼저 연락드릴게요. 이 기기에서 다시 열면 고칠 수 있어요.", false) : (err, true);
         }
         mine = await A.MineAsync(key);

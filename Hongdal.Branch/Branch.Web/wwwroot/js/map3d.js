@@ -253,14 +253,11 @@ function render(now) {
 // ── 아래 판 ──
 const opts = (name, list, type, checked) => list.map(t => `<label><input type="${type}" name="${name}" value="${esc(t)}" ${checked(t) ? 'checked' : ''}>${esc(t)}</label>`).join('');
 function form(prov, gu, title) {
-  const old = state.mine.find(m => m.prov === prov && (m.gu || null) === (gu || null));
-  return `<form class="card map-wish" data-prov="${esc(prov)}" data-gu="${esc(gu || '')}">
-    <h2>${esc(title)}에서 타고 싶어요</h2>
-    <fieldset><legend>한 주에 보통 몇 건 타세요?</legend><div class="map-opts">${opts('band', BANDS, 'radio', t => t === (old?.band || '100~200건'))}</div></fieldset>
-    <fieldset><legend>주로 타는 때</legend><div class="map-opts">${opts('times', TIMES, 'checkbox', t => (old?.times || '').split(',').includes(t))}</div></fieldset>
-    <fieldset><legend>지금은</legend><div class="map-opts">${opts('current', CURRENTS, 'radio', t => t === (old?.current || '배민커넥트'))}</div></fieldset>
-    <button class="btn red wide" type="submit">${old ? '희망 신청 바꾸기' : '희망 신청 남기기'}</button>
-    <p class="sub">이름 · 전화번호는 받지 않아요. 지사가 열리면 놀러오는 방에서 먼저 알려 드려요.</p></form>`;
+  // 12-05: 동네 고르기는 기사님 신청 절차의 한 걸음 — 고른 동네를 들고 신청 화면으로 간다
+  const q = 'prov=' + encodeURIComponent(prov) + (gu ? '&gu=' + encodeURIComponent(gu) : '');
+  return `<section class="card map-wish"><h2>${esc(title)}에서 타고 싶어요</h2>
+    <a class="btn red wide" href="/apply?${q}">이 동네로 기사님 신청 ›</a>
+    <p class="sub">이름 · 휴대폰과 타는 때만 적으면 돼요. 지사가 열리면 먼저 연락드려요.</p></section>`;
 }
 const placeName = m => m.gu ? `서울 ${m.gu}` : (SHORT[m.prov] || m.prov);
 const mineList = () => state.mine.length ? `<section class="card"><h2>내가 남긴 희망 지역</h2><ul class="map-mine">${state.mine.map(m =>

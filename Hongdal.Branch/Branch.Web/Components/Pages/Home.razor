@@ -38,12 +38,6 @@
     </section>
 
     <section class="card narrow">
-        <h2>□ 타고 싶은 동네 고르기</h2>
-        <p class="sub">지도에서 동네를 골라 「여기서 타고 싶어요」를 남겨 주세요. 지금은 서울부터, 다음은 경기 · 인천이에요. 주 100~200건 타는 분께 맞춘 지사예요.</p>
-        <a class="btn red wide" href="/map#open" data-enhance-nav="false">지도 열기</a>
-    </section>
-
-    <section class="card narrow">
         <h2>놀러오는 방</h2>
         <p class="sub">동네 · 소속 상관없이 한 방에 모여요. 길 막힘 · 날씨 · 가게 대기 · 오늘 콜 이야기를 편하게 나눠요. 카톡이나 디스코드, 편한 곳으로 들어오세요.</p>
         @if (rooms.Count == 0)
@@ -88,7 +82,7 @@
     // 입장별 문(12-05): 로그인 전에는 신청으로 — 기사님 △ → 가입 신청, 지사장 □ → 지사장 신청. 로그인한 사람은 위에서 자기 화면으로 보냄.
     private static readonly Door[] Doors =
     [
-        new("rider", "/img/part-tri-light.svg", "기사님", "주 100~200건 타는 분께 맞춘 지사예요. 들어오면 이번 주 건수 · 미션 · 받을 돈을 바로 봐요.", "기사님 신청", "/apply"),
+        new("rider", "/img/part-tri-light.svg", "기사님", "주 100~200건 타는 분께 맞춘 지사예요. 지도에서 타고 싶은 동네를 고르고 신청해요.", "기사님 신청", "/apply"),
         new("manager", "/img/part-sq-light.svg", "지사장", "우리 동네에 홍달 지사를 열어요. 승인되면 명함 · 스티커를 보내 드려요.", "지사장 신청", "/boss"),
     ];
 
