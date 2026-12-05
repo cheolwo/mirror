@@ -201,7 +201,7 @@ public sealed class JoinService(BranchDbContext db, FieldProtector protector, Ti
                 ValidUntil = k == ComplianceKind.PaidTransportInsurance ? a.InsuranceUntil : null,
                 Note = k switch
                 {
-                    ComplianceKind.CriminalRecord => "회보서 확인 · 파일 지움",
+                    ComplianceKind.CriminalRecord => "배민 확인(파트너센터 등록)",
                     ComplianceKind.PaidTransportInsurance => a.Insurance == InsuranceKind.BaeminHourly ? "가입 때 확인 · 시간제보험(배민커넥트)" : "가입 때 확인 · 개인 유상운송보험 증권",
                     _ => "가입 때 확인",
                 },

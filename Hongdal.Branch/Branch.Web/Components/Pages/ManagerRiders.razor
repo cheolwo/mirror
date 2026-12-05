@@ -7,7 +7,7 @@
 @if (branch is not null)
 {
     <h1>기사 확인 <small class="sub">@branch.Name 지사 · 협력사 사장님 의무사항</small></h1>
-    <p class="sub">배민커넥트비즈 운영 가이드 기준: 범죄경력(계약 전 한 번 · 회보서) · 운전면허 효력(분기 1회) · 유상운송보험(분기 1회, 기존 라이더도 2026-12-03부터 의무) · 외국인은 F-2 · F-5 · F-6만.
+    <p class="sub">배민커넥트비즈 운영 가이드 기준: 범죄경력(계약 전 한 번 — 배민커넥트 가입 때 배민이 확인, 기사님 화면에는 안 보임) · 운전면허 효력(분기 1회) · 유상운송보험(분기 1회, 기존 라이더도 2026-12-03부터 의무) · 외국인은 F-2 · F-5 · F-6만.
     기사님이 앱에서 올린 서류는 아래에서 보고 한 번 누르면 바로 기록돼요. 서류 원본은 누르는 순간 지우고 확인한 날 · 결과만 남깁니다.</p>
     @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
     <section class="card row gap wrap stats">
@@ -55,7 +55,7 @@
                     <AntiforgeryToken /><input type="hidden" name="op" value="check" /><input type="hidden" name="RiderId" value="@r.Rider.Id" />
                     <label>무엇
                         <select name="Kind">
-                            <option value="1">범죄경력(회보서 직접 봄 · 한 번)</option>
+                            <option value="1">범죄경력(배민 확인 · 파트너센터 등록 · 한 번)</option>
                             <option value="2">운전면허 효력(efine.go.kr)</option>
                             <option value="3">유상운송보험(증권 · 시간제보험)</option>
                         </select>

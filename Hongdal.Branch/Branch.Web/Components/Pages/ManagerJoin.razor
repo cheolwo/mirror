@@ -3,7 +3,7 @@
 @inject JoinService J
 <PageTitle>홍달 · 가입 신청</PageTitle>
 <h1>가입 신청 <small class="sub">서류 보고 받기 · 돌려보내기</small></h1>
-<p class="sub">서류를 보고 <b>확인한 것에 표시</b>한 뒤 「받기」를 누르면 — 명부에 「등록 중」으로 올라가고, 표시한 확인이 그 자리에서 기록되고, 본 서류는 바로 지워져요. 세 가지(범죄경력 · 면허 효력 · 유상운송보험)가 다 끝나고 배민 파트너센터 라이더 등록까지 되면 명부에서 「운행 시작」. 빠진 확인은 <a href="/manager/riders">기사 확인</a>에서 이어서 해요. 가입 주소: <span class="mono">/join</span></p>
+<p class="sub">서류를 보고 <b>확인한 것에 표시</b>한 뒤 「받기」를 누르면 — 명부에 「등록 중」으로 올라가고, 표시한 확인이 그 자리에서 기록되고, 본 서류는 바로 지워져요. 세 가지(범죄경력 · 면허 효력 · 유상운송보험)가 다 끝나고 — 범죄경력은 기사님 화면에 안 보이고 여기서만 기록해요 — 배민 파트너센터 라이더 등록까지 되면 명부에서 「운행 시작」. 빠진 확인은 <a href="/manager/riders">기사 확인</a>에서 이어서 해요. 가입 주소: <span class="mono">/join</span></p>
 @if (message is not null) { <p class="chip @(error ? "warn" : "ok")">@message</p> }
 @if (issued is not null)
 {
@@ -29,7 +29,7 @@
             @if (docs.Count == 0) { <span class="chip warn">올린 서류 없음 — 직접 확인</span> }
         </div>
         <div class="box"><strong>확인한 것에 표시</strong> <span class="sub">받을 때 바로 기록 · 본 서류는 지워져요</span>
-            <label class="check"><input type="checkbox" name="Ok_@a.Id" value="1" /> 범죄경력 — 회보서 봄 · 종사 제한 사유(강력 · 성 · 마약) 없음 @Has(docs, JoinDocKind.CriminalRecord)</label>
+            <label class="check"><input type="checkbox" name="Ok_@a.Id" value="1" /> 범죄경력 — 배민커넥트 가입 · 파트너센터 등록 때 배민이 확인함(회보서를 직접 봤으면 그것도)</label>
             <label class="check"><input type="checkbox" name="Ok_@a.Id" value="2" /> 운전면허 — 지금 효력 있음(정지 아님) @Has(docs, JoinDocKind.License)</label>
             <label class="check"><input type="checkbox" name="Ok_@a.Id" value="3" /> 유상운송보험 — 종류 · 유효기간 · 대인 한도 확인 @Has(docs, JoinDocKind.Insurance)</label>
         </div>

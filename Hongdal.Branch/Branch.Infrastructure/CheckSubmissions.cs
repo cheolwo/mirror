@@ -5,11 +5,12 @@ namespace Hongdal.Branch.Infrastructure;
 
 // 배달 전 확인을 앱에서(12-05 사용자 「라이더님이 확인하면 확인했다는 처리가 전산으로 바로바로」).
 //  기사님: 면허 효력 화면 · 보험 증권 · 범죄경력회보서를 올림 → 지사장: 보고 한 번 누름 → 그 자리에서 확인 기록(RiderCompliance)이 생기고 기사님 화면이 「확인 끝」으로 바뀜.
-//  파일은 지사장이 누르는 순간 지운다(확인한 날 · 결과만 남김). 범죄경력회보서는 따로 동의를 받고, 내용은 어디에도 적지 않는다.
+//  파일은 지사장이 누르는 순간 지운다(확인한 날 · 결과만 남김). 범죄경력은 기사님 화면에 두지 않는다 — 지사장이 「기사 확인」에서 배민 확인을 보고 기록.
 public sealed class CheckService(BranchDbContext db, FieldProtector protector, UploadStore store, TimeProvider clock)
 {
     public const int MaxBytes = 8 * 1024 * 1024;
-    public static readonly ComplianceKind[] Kinds = [ComplianceKind.CriminalRecord, ComplianceKind.LicenseValidity, ComplianceKind.PaidTransportInsurance];
+    // 기사님이 올리는 것은 면허 효력 · 보험만(12-05 사용자 「기사님 화면에서 범죄경력은 빼 줘」) — 범죄경력은 지사장 화면에서만 기록
+    public static readonly ComplianceKind[] RiderKinds = [ComplianceKind.LicenseValidity, ComplianceKind.PaidTransportInsurance];
     private static readonly string[] Types = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
     private DateTime NowUtc => clock.GetUtcNow().UtcDateTime;
     private DateOnly Today => DateOnly.FromDateTime(Kst.ToKst(NowUtc));
@@ -27,14 +28,13 @@ public sealed class CheckService(BranchDbContext db, FieldProtector protector, U
             .GroupBy(c => c.Kind).ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.Id).First());
     }
 
-    public async Task SubmitAsync(Actor actor, ComplianceKind kind, string contentType, byte[] bytes, DateOnly? validUntil, string? note, bool criminalConsent)
+    public async Task SubmitAsync(Actor actor, ComplianceKind kind, string contentType, byte[] bytes, DateOnly? validUntil, string? note)
     {
         var rid = actor.RiderId ?? throw new ScopeViolationException("기사 계정이 아닙니다.");
-        if (!Kinds.Contains(kind)) throw new InvalidOperationException("올릴 수 없는 종류예요.");
+        if (!RiderKinds.Contains(kind)) throw new InvalidOperationException("올릴 수 없는 종류예요.");
         if (bytes.Length == 0) throw new InvalidOperationException("사진이나 PDF를 골라 주세요.");
         if (bytes.Length > MaxBytes) throw new InvalidOperationException("파일이 너무 커요(8MB까지).");
         if (!Types.Contains(contentType)) throw new InvalidOperationException("사진(jpg · png · heic) 또는 PDF만 올릴 수 있어요.");
-        if (kind == ComplianceKind.CriminalRecord && !criminalConsent) throw new InvalidOperationException("범죄경력 확인에 동의해야 회보서를 올릴 수 있어요.");
         if (kind == ComplianceKind.PaidTransportInsurance && validUntil is { } u && u < Today) throw new InvalidOperationException("보험 만기일이 지났어요.");
         var branchId = await db.Memberships.Where(m => m.RiderId == rid && m.FromUtc <= NowUtc && (m.ToUtc == null || NowUtc < m.ToUtc))
             .Select(m => (int?)m.BranchId).FirstOrDefaultAsync() ?? throw new InvalidOperationException("소속 지사가 없어요.");
@@ -54,8 +54,6 @@ public sealed class CheckService(BranchDbContext db, FieldProtector protector, U
             ValidUntil = kind == ComplianceKind.PaidTransportInsurance ? validUntil : null,
             Note = string.IsNullOrEmpty(n) ? null : n[..Math.Min(40, n.Length)],
         });
-        if (kind == ComplianceKind.CriminalRecord)
-            db.AuditLogs.Add(new AuditLog { AtUtc = NowUtc, ActorUserId = actor.UserId, Action = "check.criminal.consent", Target = $"rider:{rid}", BranchId = branchId });
         await NicknameCheck.ClearAsync(db, rid, $"check:{(int)kind}");
         await db.SaveChangesAsync();
     }

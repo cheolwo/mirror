@@ -1,0 +1,16 @@
+{
+  "checkedAtKst": "2026-12-04T12:54:42+09:00",
+  "status": "initial_public_guide_baseline",
+  "publisher": "주식회사 바로고",
+  "sourceUrl": "https://barogoconnect.com/16",
+  "sourceTitle": "바로고 X 배민커넥트비즈 협력사 운영 가이드",
+  "digestBasis": "HTMLParser text excluding script, style and noscript, whitespace collapsed, characters between 협력사 운영, 이제 시작해보세요! and 바로고 X 배민커넥트비즈 협력사 stripped, UTF-8",
+  "contentSha256": "da9c02715024df6aa4b70e9a42d208394e8c8349d709e9c121f49bb80c5c1231",
+  "normalizedCharacters": 1001,
+  "previousComparableCapture": null,
+  "notes": [
+    "공개 운영 가이드 본문과 FAQ 제목 목록의 첫 기준점",
+    "Claude의 이전 비교 파일이나 로그인 후 전용 자료를 대조하지 못함",
+    "바로고 경유 안내이며 배민 직접 계약의 기준으로 해석하지 않음"
+  ]
+}
