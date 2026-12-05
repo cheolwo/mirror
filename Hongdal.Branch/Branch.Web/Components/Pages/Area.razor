@@ -6,7 +6,6 @@
 @if (branch is not null)
 {
     <h1>@(isRider ? "□ 내 동네 · " : "")시간대별 사람 수 <small class="sub">@branch.Name 지사 · @string.Join(", ", gus)</small></h1>
-    <p><a class="btn ghost small" href="/map#open" data-enhance-nav="false">□ 전국 지도에서 다른 동네 보기</a></p>
     <p class="sub">어느 동에 몇 시에 사람이 많은지 보고, 어디서 · 언제 배달하면 유리할지 가늠해 보세요. 사람 수는 주문 수가 아니라 「그 시각 그 동에 머문 사람」(통신 자료 기반 추정)입니다.</p>
 
     @if (isRider)

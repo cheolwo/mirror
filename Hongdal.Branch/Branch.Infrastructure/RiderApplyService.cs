@@ -36,7 +36,7 @@ public sealed class RiderApplyService(BranchDbContext db, FieldProtector protect
         if (name.Length is < 2 or > 30) return "이름을 적어 주세요.";
         if (phone.Length is < 10 or > 11 || !phone.StartsWith("01")) return "휴대폰 번호를 확인해 주세요.";
         if (f.Province is null || !RegionMap.Provinces.ContainsKey(f.Province)) return "지역을 골라 주세요.";
-        if (string.IsNullOrWhiteSpace(f.District)) return "타고 싶은 구 · 시를 적어 주세요.";
+        if (!RegionDistricts.IsValid(f.Province, f.District)) return "타고 싶은 구 · 시 · 군을 골라 주세요.";
         if (f.Band is null || !RegionMap.Bands.Contains(f.Band)) return "주 건수를 골라 주세요.";
         if (f.Current is null || !RegionMap.Currents.Contains(f.Current)) return "지금 배달을 골라 주세요.";
         var times = f.Times.Where(RegionMap.TimeSlots.Contains).Distinct().ToArray();

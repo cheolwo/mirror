@@ -1,0 +1,21 @@
+@* 시 · 도 → 구 · 시 · 군(정해진 목록). 스크립트 없이 CSS :has()로 고른 시 · 도의 목록만 보인다(12-05 사용자). *@
+<label>시 · 도
+    <select name="Province" class="dp-prov">@foreach (var (pc, pn) in RegionMap.Provinces) { <option value="@pc" selected="@(pc == Prov)">@pn</option> }</select></label>
+@foreach (var (pc, list) in RegionDistricts.All)
+{
+    <label class="dp-dist dp-@pc">@(Label)
+        <select name="District_@pc">
+            <option value="">골라 주세요</option>
+            @foreach (var d in list) { <option value="@d" selected="@(pc == Prov && d == District)">@d</option> }
+        </select></label>
+}
+@((MarkupString)Css)
+@code {
+    [Parameter] public string? Province { get; set; }
+    [Parameter] public string? District { get; set; }
+    [Parameter] public string Label { get; set; } = "구 · 시 · 군";
+    // 고른 시 · 도의 목록만 보이게(스크립트 없이)
+    private static readonly string Css = "<style>.dp-dist{display:none!important}"
+        + string.Concat(RegionDistricts.All.Keys.Select(pc => $"form:has(.dp-prov option[value=\"{pc}\"]:checked) .dp-{pc}{{display:flex!important}}")) + "</style>";
+    private string Prov => Province is not null && RegionMap.Provinces.ContainsKey(Province) ? Province : "11";
+}

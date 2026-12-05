@@ -1,7 +1,7 @@
 @page "/boss"
 @inject BossService B
 @inject IConfiguration Config
-@* 지사장 신청(12-05 사용자): 「이 동네 지사장 해 보기」 + 명함 · 스티커 받을 주소. 지역 고르기 지도(/map)에서도 들어온다. *@
+@* 지사장 신청(12-05 사용자): 「이 동네 지사장 해 보기」 + 명함 · 스티커 받을 주소. *@
 <PageTitle>홍달 · 지사장 신청</PageTitle>
 <section class="card narrow join">
     <h1><span class="red">△</span> 홍달 지사장 신청</h1>
@@ -28,9 +28,7 @@
             <label>휴대폰 <input name="Phone" inputmode="tel" maxlength="13" value="@f.Phone" placeholder="010-0000-0000" autocomplete="tel" required /></label>
 
             <h2>맡고 싶은 동네</h2>
-            <label>시 · 도
-                <select name="Province">@foreach (var (pc, pn) in RegionMap.Provinces) { <option value="@pc" selected="@(pc == (f.Province ?? "11"))">@pn</option> }</select></label>
-            <label>구 · 시 · 군 <input name="District" maxlength="30" value="@f.District" placeholder="예: 중랑구, 구리시" /></label>
+            <DistrictPicker Province="@f.Province" District="@f.District" />
             <p>한 주에 보통 몇 건 타세요?</p>
             <div class="picks">@foreach (var b in RegionMap.Bands) { <label class="pick"><input type="radio" name="Band" value="@b" checked="@(b == (f.Band ?? "100~200건"))" /><span><b>@b</b></span></label> }</div>
             <p>지금은</p>
@@ -70,7 +68,7 @@
             }
             var r = Http.Request.Form;
             string? V(string k) => r[k].FirstOrDefault();
-            f = new BossForm(V("Name"), V("Phone"), V("Province"), V("District"), V("Band"), V("Experience"), V("Note"), V("CardName"), V("Recipient"), V("ShipPhone"),
+            f = new BossForm(V("Name"), V("Phone"), V("Province"), RegionDistricts.FromForm(V, V("Province")), V("Band"), V("Experience"), V("Note"), V("CardName"), V("Recipient"), V("ShipPhone"),
                 V("Zip"), V("Address"), V("AddressDetail"), V("Privacy") == "true");
             var err = await B.SubmitAsync(key, f);
             (message, error) = err is null ? ("신청을 받았어요. 대표가 먼저 연락드릴게요. 이 기기에서 다시 열면 고칠 수 있어요.", false) : (err, true);

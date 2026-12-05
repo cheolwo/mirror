@@ -47,6 +47,7 @@ public sealed class BossService(BranchDbContext db, FieldProtector protector, Ti
         if (name.Length is < 2 or > 30) return "이름을 적어 주세요.";
         if (phone.Length is < 10 or > 11 || !phone.StartsWith("01")) return "휴대폰 번호를 확인해 주세요.";
         if (f.Province is null || !RegionMap.Provinces.ContainsKey(f.Province)) return "지역을 골라 주세요.";
+        if (!RegionDistricts.IsValid(f.Province, f.District)) return "맡고 싶은 구 · 시 · 군을 골라 주세요.";
         if (f.Band is null || !RegionMap.Bands.Contains(f.Band)) return "주 건수를 골라 주세요.";
         if (f.Experience is null || !Experiences.Contains(f.Experience)) return "지금 배달 경험을 골라 주세요.";
         var zip = Digits(f.Zip);

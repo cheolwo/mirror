@@ -140,8 +140,11 @@ if (publicOnly)
     {
         var path = ctx.Request.Path.Value ?? "/";
         var open = path == "/" || path == "/privacy" || path == "/map" || path.StartsWith("/map/") || path == "/boss" || path == "/apply" || path.StartsWith("/b/") || path == "/not-found" || path == "/Error"
+                   || path == "/login" || path.StartsWith("/account/")   // 12-05 사용자: 로그인 화면은 연다(가입 /join은 계속 닫음)
                    || path.StartsWith("/_framework/") || path.StartsWith("/_content/") || Path.HasExtension(path);
         if (open) { await next(); return; }
+        // 로그인한 사람(대표 · 지사장 · 기사님)은 자기 화면을 쓴다 — 권한은 각 화면 · 서비스가 따로 검사한다
+        if (path != "/join" && !path.StartsWith("/join/") && (await ctx.AuthenticateAsync()).Succeeded) { await next(); return; }
         ctx.Response.Redirect("/");
     });
 }

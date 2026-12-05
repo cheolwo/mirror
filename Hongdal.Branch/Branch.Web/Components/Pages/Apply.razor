@@ -34,13 +34,7 @@
             <label>휴대폰 <input name="Phone" inputmode="tel" maxlength="13" value="@f.Phone" placeholder="010-0000-0000" autocomplete="tel" required /></label>
 
             <h2>타고 싶은 동네</h2>
-            @if (!string.IsNullOrWhiteSpace(f.District)) { <p class="chip ok">고른 동네: @RegionMap.Provinces.GetValueOrDefault(f.Province ?? "11") @f.District</p> }
-            <a class="btn wide" href="/map?for=apply#open" data-enhance-nav="false">□ 지도에서 동네 고르기</a>
-            <p class="sub small">지도에서 구를 누르면 동별 사람 수 · 디오라마를 보고 「이 동네로 신청」을 누를 수 있어요. 아래에 직접 적어도 돼요.</p>
-            <label>시 · 도
-                <select name="Province">@foreach (var (pc, pn) in RegionMap.Provinces) { <option value="@pc" selected="@(pc == (f.Province ?? "11"))">@pn</option> }</select></label>
-            <label>구 · 시 · 군 <input name="District" maxlength="30" value="@f.District" placeholder="예: 중랑구, 구리시" required /></label>
-
+            <DistrictPicker Province="@f.Province" District="@f.District" />
             <h2>배달</h2>
             <p>한 주에 보통 몇 건 타세요?</p>
             <div class="picks">@foreach (var b in RegionMap.Bands) { <label class="pick"><input type="radio" name="Band" value="@b" checked="@(b == (f.Band ?? "100~200건"))" /><span><b>@b</b></span></label> }</div>
@@ -79,7 +73,7 @@
             }
             var r = Http.Request.Form;
             string? V(string k) => r[k].FirstOrDefault();
-            f = new ApplyForm(V("Name"), V("Phone"), V("Province"), V("District"), V("Band"), V("Current"), r["Times"].Where(t => t is not null).Select(t => t!).ToArray(),
+            f = new ApplyForm(V("Name"), V("Phone"), V("Province"), RegionDistricts.FromForm(V, V("Province")), V("Band"), V("Current"), r["Times"].Where(t => t is not null).Select(t => t!).ToArray(),
                 V("Vehicle"), V("StartWhen"), V("Note"), V("Privacy") == "true");
             var err = await A.SubmitAsync(key, f);
             // 대표 지도의 「희망 신청」 수에도 잡히게 같은 동네를 희망 지역으로 남긴다(서울 구가 아니면 시 · 도 단위로)

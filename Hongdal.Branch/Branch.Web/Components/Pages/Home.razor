@@ -9,7 +9,6 @@
     <section class="card narrow center intro">
         <span class="intro-map">
             <img class="intro-logo" src="/img/mark-light.svg" alt="홍달 로고: 동그라미(둥근 마음) · 세모(기사님) · 네모(우리 동네)" width="96" height="144" />
-            <a class="sq-link" href="/map#open" data-enhance-nav="false" aria-label="□ 우리 동네 — 타고 싶은 동네 고르기"></a>
         </span>
         <h1>홍달</h1>
         <p class="lead">배달하다 심심할 때 놀러오는 곳</p>
@@ -30,11 +29,17 @@
                 </a>
             }
         </div>
-        @if (!publicOnly) { <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p> }
+        <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p>
         @if (demo)
         {
             <p class="sub small center">지금은 시험 화면이에요. 로그인 화면에서 시험 계정(대표 · 지사장 · 기사님)을 누르면 바로 들어가요.</p>
         }
+    </section>
+
+    <section class="card narrow">
+        <h2>홍달 영상</h2>
+        <p class="sub">배달하며 찍은 하루, 들렀던 동네 가게 이야기를 올려요.</p>
+        <a class="linkbtn tiktok-big" href="@tiktok" target="_blank" rel="noopener noreferrer">틱톡에서 홍달 보기</a>
     </section>
 
     <section class="card narrow">
@@ -76,13 +81,13 @@
     private bool signedIn;
     private List<BranchServices.HangoutRoom> rooms = [];
     private bool demo => Config.GetValue<bool>("Branch:Demo");
-    // 소개만 여는 단계에선 로그인 화면이 닫혀 있으니 로그인 버튼도 숨긴다(Program.cs의 publicOnly와 같은 조건)
-    private bool publicOnly => Config.GetValue<bool>("Branch:PublicOnly") && !demo;
+    // 홍달 틱톡(12-05 사용자: 첫 화면에서 링크로). 공개 채널 주소라 저장소에 둬도 된다. 설정 Branch:TikTokUrl로 바꿀 수 있음.
+    private string tiktok => Config["Branch:TikTokUrl"] ?? "https://www.tiktok.com/@usern8kdhsww55";
     private sealed record Door(string Css, string Icon, string Title, string What, string Go, string Href);
     // 입장별 문(12-05): 로그인 전에는 신청으로 — 기사님 △ → 가입 신청, 지사장 □ → 지사장 신청. 로그인한 사람은 위에서 자기 화면으로 보냄.
     private static readonly Door[] Doors =
     [
-        new("rider", "/img/part-tri-light.svg", "기사님", "주 100~200건 타는 분께 맞춘 지사예요. 지도에서 타고 싶은 동네를 고르고 신청해요.", "기사님 신청", "/apply"),
+        new("rider", "/img/part-tri-light.svg", "기사님", "주 100~200건 타는 분께 맞춘 지사예요. 타고 싶은 동네를 고르고 신청해요.", "기사님 신청", "/apply"),
         new("manager", "/img/part-sq-light.svg", "지사장", "우리 동네에 홍달 지사를 열어요. 승인되면 명함 · 스티커를 보내 드려요.", "지사장 신청", "/boss"),
     ];
 
