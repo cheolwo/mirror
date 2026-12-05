@@ -279,7 +279,7 @@ button.del { flex:none; color:#94A3B8; }
 .chip.sticker { background:#FFF1F1; color:#B42323; border-color:#F3C4C4; }
 
 /* 공개 소개 페이지(12-02) */
-.intro .intro-logo { width:112px; height:112px; border-radius:24px; display:block; margin:8px auto 4px; }
+.intro .intro-logo { width:96px; height:144px; display:block; margin:8px auto 4px; }
 .intro h1 { font-size:34px; margin:6px 0 0; }
 .linkbtn.kakao { background:#FEE500; color:#191600; }
 ul.plain { padding-left:18px; line-height:1.7; }
@@ -308,8 +308,8 @@ ul.plain { padding-left:18px; line-height:1.7; }
 .map-legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
 .map-gate { position:absolute; inset:0; z-index:4; display:grid; place-items:center; background:rgba(245,247,249,.86); transition:opacity .5s; text-align:center; }
 .map-gate.gone { opacity:0; pointer-events:none; }
-.map-logo { width:min(220px,58vw); height:auto; color:var(--ink); }
-.map-sq { cursor:pointer; transform-origin:125px 216px; animation:map-pulse 1.8s ease-in-out infinite; }
+.map-logo { width:min(150px,40vw); height:auto; color:var(--ink); }
+.map-sq { cursor:pointer; transform-origin:100px 254px; animation:map-pulse 1.8s ease-in-out infinite; }
 .map-sq:focus-visible { outline:3px solid var(--red); outline-offset:4px; }
 @keyframes map-pulse { 50% { transform:scale(1.06); } }
 .map-gate-t { font-size:20px; font-weight:800; margin:10px 0 2px; }
@@ -331,7 +331,7 @@ ul.plain { padding-left:18px; line-height:1.7; }
 .map-row b { text-align:right; }
 .map-note { justify-self:start; }
 .intro-map { position:relative; display:inline-block; }
-.intro-map .sq-link { position:absolute; left:30%; right:30%; top:60%; height:30%; border-radius:10px; }
+.intro-map .sq-link { position:absolute; left:26%; right:26%; top:72%; height:24%; border-radius:6px; }
 .intro-map .sq-link:focus-visible { outline:3px solid var(--red); }
 @media (max-width:600px) { .map-stack thead { display:none; } .map-stack tr { display:grid; padding-block:8px; } .map-stack td, .map-stack td.num, .map-stack td:nth-child(5) { display:flow-root; border:0; padding:3px 0 3px 8em; text-align:start; } .map-stack td::before { content:attr(data-l); float:left; width:7.5em; margin-left:-8em; color:var(--sub); } }
 @media (prefers-reduced-motion:reduce) { .map-sq { animation:none; } .map-gate { transition:none; } }
@@ -371,10 +371,15 @@ ul.plain { padding-left:18px; line-height:1.7; }
 .enter-door button, a.enter-door { display:flex; flex-direction:column; align-items:flex-start; gap:4px; width:100%; height:100%; min-height:150px; padding:14px; border-radius:14px; border:0; color:#fff; font:inherit; text-align:left; cursor:pointer; text-decoration:none; }
 .enter-door.rider button, a.enter-door.rider { background:var(--red); }
 .enter-door.manager button, a.enter-door.manager { background:var(--ink); }
-.enter-mark { font-size:26px; line-height:1; font-weight:800; }
+.enter-mark { display:grid; place-items:center; width:46px; height:46px; border-radius:12px; background:#fff; margin-bottom:4px; }
+.enter-mark img { width:34px; height:34px; display:block; }
 .enter-door strong { font-size:18px; }
 .enter-what { font-size:12.5px; opacity:.88; line-height:1.45; flex:1; }
 .enter-go { font-weight:700; font-size:14px; }
 .enter-door button:focus-visible, a.enter-door:focus-visible { outline:3px solid #6FA8FF; outline-offset:2px; }
 .card button.link { background:none; border:0; color:var(--sub); text-decoration:underline; font:inherit; font-size:13px; cursor:pointer; padding:8px; }
 @media (max-width:360px) { .enter-grid { grid-template-columns:1fr; } }
+/* 내 정보 · 수락률 거절률(12-05, 자료 연결 전) */
+.rate-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0 6px; }
+.rate-grid > div { background:#F5F7F9; border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; }
+.rate-v { font-size:28px; font-weight:800; line-height:1.2; color:var(--sub); }

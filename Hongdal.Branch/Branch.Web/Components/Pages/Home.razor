@@ -8,7 +8,7 @@
 {
     <section class="card narrow center intro">
         <span class="intro-map">
-            <img class="intro-logo" src="icon-512.png" alt="홍달 로고: 동그라미(하늘) · 세모(기사님) · 네모(우리 동네)" width="112" height="112" />
+            <img class="intro-logo" src="/img/mark-light.svg" alt="홍달 로고: 동그라미(둥근 마음) · 세모(기사님) · 네모(우리 동네)" width="96" height="144" />
             <a class="sq-link" href="/map#open" data-enhance-nav="false" aria-label="□ 우리 동네 — 타고 싶은 동네 고르기"></a>
         </span>
         <h1>홍달</h1>
@@ -18,44 +18,22 @@
 
     <section class="card narrow" id="enter">
         <h2>들어가기</h2>
-        <p class="sub">@(demo ? "꾸민 자료로 열어 두었어요. 누르면 그 입장 화면으로 바로 들어가요." : "홍달 지사 소속 기사님 · 지사장만 들어올 수 있어요.")</p>
+        <p class="sub">처음 오셨다면 하고 싶은 쪽을 골라 신청해 주세요.</p>
         <div class="enter-grid">
             @foreach (var e in Doors)
             {
-                @if (demo)
-                {
-                    <form method="post" action="/account/dev-login" class="enter-door @e.Css"><AntiforgeryToken />
-                        <input type="hidden" name="login" value="@e.DemoLogin" />
-                        <button>
-                            <span class="enter-mark">@e.Mark</span>
-                            <strong>@e.Title</strong>
-                            <span class="enter-what">@e.What</span>
-                            <span class="enter-go">들어가기 ›</span>
-                        </button>
-                    </form>
-                }
-                else
-                {
-                    <a class="enter-door @e.Css" href="/login?as=@e.As">
-                        <span class="enter-mark">@e.Mark</span>
-                        <strong>@e.Title</strong>
-                        <span class="enter-what">@e.What</span>
-                        <span class="enter-go">들어가기 ›</span>
-                    </a>
-                }
+                <a class="enter-door @e.Css" href="@e.Href">
+                    <span class="enter-mark"><img src="@e.Icon" alt="" /></span>
+                    <strong>@e.Title</strong>
+                    <span class="enter-what">@e.What</span>
+                    <span class="enter-go">@e.Go ›</span>
+                </a>
             }
         </div>
+        <p class="center"><a class="btn ghost wide" href="/login">이미 홍달 기사님 · 지사장이세요? 로그인</a></p>
         @if (demo)
         {
-            <form method="post" action="/account/dev-login" class="center"><AntiforgeryToken />
-                <input type="hidden" name="login" value="owner" />
-                <button class="link">○ 대표 화면으로 들어가기 (지사 전체 · 지사장 신청 · 자본금)</button>
-            </form>
-            <p class="sub small center">진짜 이름 · 전화 · 계좌는 넣지 말아 주세요. 매일 새벽 4시에 처음 상태로 돌아가요.</p>
-        }
-        else
-        {
-            <p class="center sub"><a href="/join">처음이세요? 기사님 가입 신청</a> · <a href="/boss">지사장 신청</a></p>
+            <p class="sub small center">지금은 시험 화면이에요. 로그인 화면에서 시험 계정(대표 · 지사장 · 기사님)을 누르면 바로 들어가요.</p>
         }
     </section>
 
@@ -104,12 +82,12 @@
     private bool signedIn;
     private List<BranchServices.HangoutRoom> rooms = [];
     private bool demo => Config.GetValue<bool>("Branch:Demo");
-    private sealed record Door(string As, string Css, string Mark, string Title, string What, string DemoLogin);
-    // 베이스라인처럼 입장별로 들어가는 문(12-05): 기사님은 내 배달 · 정산, 지사장은 소속 기사님 관리.
+    private sealed record Door(string Css, string Icon, string Title, string What, string Go, string Href);
+    // 입장별 문(12-05): 로그인 전에는 신청으로 — 기사님 △ → 가입 신청, 지사장 □ → 지사장 신청. 로그인한 사람은 위에서 자기 화면으로 보냄.
     private static readonly Door[] Doors =
     [
-        new("rider", "rider", "△", "기사님 화면", "홍달 미션 · 정산 날짜 · 받은 선물 · 시간대별 동네 · 지사 공지", "rider01"),
-        new("manager", "manager", "□", "지사장 화면", "소속 기사님 · 가입 신청 · 주정산 · 응원 선물 · 명함 스티커 부탁", "manager1"),
+        new("rider", "/img/part-tri-light.svg", "기사님", "주 100~200건 타는 분께 맞춘 지사예요. 들어오면 이번 주 건수 · 미션 · 받을 돈을 바로 봐요.", "가입 신청", "/join"),
+        new("manager", "/img/part-sq-light.svg", "지사장", "우리 동네에 홍달 지사를 열어요. 승인되면 명함 · 스티커를 보내 드려요.", "지사장 신청", "/boss"),
     ];
 
     protected override async Task OnInitializedAsync()
@@ -118,7 +96,7 @@
         if (a is not null)
         {
             signedIn = true;
-            Nav.NavigateTo(a.Role == Role.Rider ? "/rider" : "/admin");
+            Nav.NavigateTo(a.Role == Role.Rider ? "/me" : "/admin");
             return;
         }
         rooms = await S.HangoutRoomsAsync();

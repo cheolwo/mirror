@@ -37,6 +37,16 @@
         </a>
     }
 
+    @* 베이스라인처럼 들어오자마자 보는 수락률 · 거절률(사용자 12-05). 배민 자료를 받는 방법이 정해지기 전이라 값은 비워 둠 — 0으로 채우지 않음. *@
+    <section class="card rate">
+        <div class="row between"><span class="strong">배민 수락률 · 거절률</span><span class="sub">@(week?.Label ?? "이번 주")</span></div>
+        <div class="rate-grid">
+            <div><span class="sub">수락률</span><b class="rate-v">—</b></div>
+            <div><span class="sub">거절률</span><b class="rate-v">—</b></div>
+        </div>
+        <p class="sub tight">배민에서 자료를 받으면 여기에 보여요 <span class="chip">준비 중</span></p>
+    </section>
+
     <p class="menu-title">정산</p>
     <ul class="mymenu">
         <li><a href="/me/pay"><span>이번 주 받을 돈</span><span class="v">@(week is null ? "" : Mask.Won(week.PayKrw))</span></a></li>
