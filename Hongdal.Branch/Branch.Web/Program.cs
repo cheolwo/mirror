@@ -119,6 +119,8 @@ using (var scope = app.Services.CreateScope())
         DevSeed.Run(db, scope.ServiceProvider.GetRequiredService<FieldProtector>(), TimeProvider.System, app.Configuration["Branch:LinksFile"] ?? linksFile);
     else
         PublicSeed.Run(db, app.Configuration["Branch:LinksFile"] ?? linksFile);   // 빈 운영 DB: 지사 이름 · 놀러오는 방 링크만
+        // 대표 계정(12-05 사용자가 아이디를 정하고 만들어 달라고 함): 대표가 없을 때만 한 번 만든다. 저장소에는 로그인 코드의 해시만 둔다.
+        PublicSeed.EnsureOwner(db, app.Configuration["Branch:OwnerLogin"], app.Configuration["Branch:OwnerCodeHash"]);
 }
 
 // 소개만 여는 단계(Branch:PublicOnly=true): 첫 화면 · 개인정보 처리방침 · 공개 지사 페이지 · 파일만 열고, 가입 · 로그인 · 관리 화면은 닫는다.

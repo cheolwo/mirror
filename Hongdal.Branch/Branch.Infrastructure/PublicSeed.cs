@@ -23,6 +23,16 @@ public static class PublicSeed
         SyncRoomLinks(db, linksFile);
     }
 
+    // 대표가 아직 없을 때만 만든다(이미 있으면 아무것도 바꾸지 않음 — 코드는 대표가 로그인해서 바꿀 수 있게 따로)
+    public static void EnsureOwner(BranchDbContext db, string? login, string? codeHash)
+    {
+        login = (login ?? "").Trim().ToLowerInvariant();
+        if (login.Length == 0 || string.IsNullOrEmpty(codeHash) || !codeHash.StartsWith("pbkdf2$")) return;
+        if (db.Users.Any(u => u.Role == Role.Owner) || db.Users.Any(u => u.Login == login)) return;
+        db.Users.Add(new AppUser { Login = login, Role = Role.Owner, DisplayName = "대표", CodeHash = codeHash, CodeIssuedAtUtc = DateTime.UtcNow });
+        db.SaveChanges();
+    }
+
     internal static void SyncRoomLinks(BranchDbContext db, string? linksFile)
     {
         if (linksFile is null || !File.Exists(linksFile)) return;   // 파일이 없으면 DB에 있는 것을 그대로 둔다
