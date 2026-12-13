@@ -295,7 +295,7 @@ public sealed class GiftProduct
     public bool Active { get; set; } = true;
 }
 
-// 주정산(수 06:00 ~ 다음 수 06:00) — 기사님 한 분 한 줄. 배민 정산서를 읽는 부분(W1)이 오면 배달료 · 보험료를 그 값으로 바꾼다.
+// 주정산(수 06:00 ~ 다음 수 06:00) — 지사·기사·주차별 한 줄. 증빙을 대조한 항목은 Detail에 보존한다.
 public sealed class WeeklySettlement
 {
     public long Id { get; set; }
@@ -305,13 +305,14 @@ public sealed class WeeklySettlement
     public int Deliveries { get; set; }
     public int DeliveryFeeKrw { get; set; }          // 배달료(정산서 A)
     public int MissionBonusKrw { get; set; }         // 홍달 미션 보너스(지사 부담)
-    public int InsuranceKrw { get; set; }            // 고용 · 산재 등 이미 정산서에서 빠진 몫(정산서 오기 전엔 0 · 확인 필요)
-    public int WithholdingKrw { get; set; }          // 원천세(소득세 3% + 지방소득세 10%, 10원 단위 버림) — 사업자는 0
+    public int InsuranceKrw { get; set; }            // 기사 부담 보험료 합계. 배달 기록 초안에서는 미확인.
+    public int WithholdingKrw { get; set; }          // 소득세와 지방소득세 합계. 배달 기록 초안에서는 계산값.
     public int PayKrw { get; set; }
     public SettlementStatus Status { get; set; } = SettlementStatus.Draft;
     public string Source { get; set; } = "deliveries";   // deliveries(시험 · 관찰) / statement(배민 정산서)
     public int? ApprovedByUserId { get; set; }
     public DateTime? ApprovedAtUtc { get; set; }
+    public WeeklySettlementDetail? Detail { get; set; }
 }
 
 // 가입 신청(사용자 12-01 19:30 「회원가입을 단계별로, 중간에 나가도 입력이 남게, 보험 증권 확인, 배달할 지역 고르기」)

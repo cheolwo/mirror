@@ -1,0 +1,43 @@
+<table class="tbl settlement-breakdown">
+    <caption class="sub">항목별 정산 명세</caption>
+    <thead><tr><th scope="col">항목</th><th scope="col" class="num">금액</th></tr></thead>
+    <tbody>
+        <tr><th scope="row">배달료</th><td class="num">@Mask.Won(Line.DeliveryFeeKrw)</td></tr>
+        <tr><th scope="row">홍달 미션 보너스</th><td class="num">@Mask.Won(Line.MissionBonusKrw)</td></tr>
+        @if (Line.Detail is { } detail)
+        {
+            <tr><th scope="row">플랫폼 미션·프로모션</th><td class="num">@Mask.Won(detail.PlatformBonusKrw)</td></tr>
+            <tr><th scope="row">공제 전 합계</th><td class="num strong">@Mask.Won(Line.DeliveryFeeKrw + Line.MissionBonusKrw + detail.PlatformBonusKrw)</td></tr>
+            <tr><th scope="row">소득세</th><td class="num">@Deduction(detail.IncomeTaxKrw)</td></tr>
+            <tr><th scope="row">지방소득세</th><td class="num">@Deduction(detail.LocalIncomeTaxKrw)</td></tr>
+            <tr><th scope="row">고용보험</th><td class="num">@Deduction(detail.EmploymentInsuranceKrw)</td></tr>
+            <tr><th scope="row">산재보험</th><td class="num">@Deduction(detail.IndustrialAccidentInsuranceKrw)</td></tr>
+            <tr><th scope="row">시간제 유상운송보험</th><td class="num">@Deduction(detail.HourlyInsuranceKrw)</td></tr>
+            <tr>
+                <th scope="row">기타 공제 @if (detail.OtherDeductionReason is not null) { <small class="sub">@detail.OtherDeductionReason</small> }</th>
+                <td class="num">@Deduction(detail.OtherDeductionKrw)</td>
+            </tr>
+            <tr><th scope="row">공제 합계</th><td class="num strong">@Deduction(Line.WithholdingKrw + Line.InsuranceKrw + detail.OtherDeductionKrw)</td></tr>
+        }
+        else
+        {
+            <tr><th scope="row">공제 전 합계</th><td class="num strong">@(((long)Line.DeliveryFeeKrw + Line.MissionBonusKrw).ToString("N0"))원</td></tr>
+            <tr><th scope="row">원천세 합계</th><td class="num">@Deduction(Line.WithholdingKrw)</td></tr>
+            <tr><th scope="row">보험료 등</th><td class="num">@(Line.InsuranceKrw == 0 ? "미확인" : Deduction(Line.InsuranceKrw))</td></tr>
+        }
+    </tbody>
+    <tfoot><tr><th scope="row">@(Line.Detail is null ? "당시 승인액" : "공제 후 지급액")</th><td class="num strong">@Mask.Won(Line.PayKrw)</td></tr></tfoot>
+</table>
+@if (Line.Detail is { } source)
+{
+    <p class="sub">지사 정산 자료 대조 · @Kst.ToKst(source.VerifiedAtUtc).ToString("yyyy.MM.dd")</p>
+}
+else
+{
+    <p class="sub">이전 정산에 보존된 합계입니다. 항목별 공제액은 지사에 확인해 주세요.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public WeeklySettlement Line { get; set; } = default!;
+    private static string Deduction(int won) => won == 0 ? Mask.Won(0) : $"−{Mask.Won(won)}";
+}

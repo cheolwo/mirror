@@ -473,7 +473,7 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
         var records = await db.Compliance.Where(c => c.RiderId == rid).ToListAsync();
         var consents = await db.Consents.Where(c => c.RiderId == rid && c.WithdrawnAtUtc == null).ToListAsync();
         return new MyInfo(rider, bid is { } b ? names.GetValueOrDefault(b) : null, rider.HomeBranchId is { } h ? names.GetValueOrDefault(h) : null,
-            RiderEligibility.Check(rider, records, DateOnly.FromDateTime(Kst.ToKst(NowUtc))), consents);
+            RiderEligibility.Check(rider, records, DateOnly.FromDateTime(Kst.ToKst(NowUtc))).Where(i => i.Kind != ComplianceKind.CriminalRecord).ToList(), consents);   // 범죄경력은 기사님 화면에 안 보임(12-05)
     }
 
     // ── 기사님이 직접 고치는 내 정보(사용자 12-01 20:35) ─────────────────
@@ -846,13 +846,13 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
     }
 
     // ── 주정산 ───────────────────────────────────────────────
-    // 지금은 배달 기록(시험 · 관찰)에서 만든다. 배민 정산서 읽기(W1)가 오면 Source = statement로 배달료 · 보험료를 덮어쓴다.
     public async Task<List<WeeklySettlement>> BuildSettlementAsync(Actor actor, int branchId, DateTime weekStartUtc)
     {
         actor.EnsureCanManageBranch(branchId);
         if (actor.Role == Role.Rider) throw new ScopeViolationException("지사장이 만듭니다.");
         var end = weekStartUtc.AddDays(7);
         if (end > NowUtc) throw new InvalidOperationException("끝난 주만 정산할 수 있어요(수요일 06:00 지나서).");
+        await using var transaction = await db.Database.BeginTransactionAsync();
         var mission = await db.MissionRules.Where(r => r.EffectiveFromUtc <= weekStartUtc).OrderByDescending(r => r.EffectiveFromUtc).FirstOrDefaultAsync() ?? await CurrentRuleAsync();
         var rows = await db.Deliveries.Where(d => d.BranchId == branchId && d.Status == DeliveryStatus.Completed && d.CompletedAtUtc >= weekStartUtc && d.CompletedAtUtc < end)
             .GroupBy(d => d.RiderId).Select(g => new { g.Key, N = g.Count(), Fee = g.Sum(x => x.FeeKrw) }).ToListAsync();
@@ -862,6 +862,9 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
             .GroupBy(d => d.RiderId).Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N);
         var riders = await db.Riders.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id);
         var existing = await db.Settlements.Where(s => s.BranchId == branchId && s.WeekStartUtc == weekStartUtc).ToDictionaryAsync(s => s.RiderId);
+        var currentRiders = ids.ToHashSet();
+        db.Settlements.RemoveRange(existing.Values.Where(s => s.Status == SettlementStatus.Draft
+            && s.Source == "deliveries" && !currentRiders.Contains(s.RiderId)));
         foreach (var r in rows)
         {
             var total = allCounts.GetValueOrDefault(r.Key, r.N);
@@ -869,13 +872,19 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
             var line = Payroll.Line(branchId, riders[r.Key], weekStartUtc, r.N, r.Fee, bonus);
             if (existing.TryGetValue(r.Key, out var old))
             {
-                if (old.Status != SettlementStatus.Draft) continue;
-                db.Settlements.Remove(old);
+                if (old.Status != SettlementStatus.Draft || old.Source != "deliveries") continue;
+                old.Deliveries = line.Deliveries;
+                old.DeliveryFeeKrw = line.DeliveryFeeKrw;
+                old.MissionBonusKrw = line.MissionBonusKrw;
+                old.InsuranceKrw = line.InsuranceKrw;
+                old.WithholdingKrw = line.WithholdingKrw;
+                old.PayKrw = line.PayKrw;
             }
-            db.Settlements.Add(line);
+            else db.Settlements.Add(line);
         }
         Audit(actor, "settlement.build", $"{Kst.ToKst(weekStartUtc):yyyy-MM-dd}", branchId);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return await SettlementWeekAsync(actor, branchId, weekStartUtc);
     }
 
@@ -883,18 +892,60 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
     {
         actor.EnsureCanManageBranch(branchId);
         if (actor.Role == Role.Rider) throw new ScopeViolationException("지사장 · 대표만 봅니다.");
-        return await db.Settlements.Where(s => s.BranchId == branchId && s.WeekStartUtc == weekStartUtc).OrderByDescending(s => s.PayKrw).ToListAsync();
+        return await db.Settlements.Include(s => s.Detail).Where(s => s.BranchId == branchId && s.WeekStartUtc == weekStartUtc)
+            .OrderByDescending(s => s.PayKrw).ToListAsync();
+    }
+
+    public async Task RecordSettlementStatementAsync(Actor actor, int branchId, DateTime weekStartUtc, long settlementId, SettlementStatementAmounts amounts)
+    {
+        actor.EnsureCanManageBranch(branchId);
+        if (actor.Role == Role.Rider) throw new ScopeViolationException("지사장 · 대표만 정산서 금액을 입력합니다.");
+        if (weekStartUtc != MissionWeek.StartUtc(weekStartUtc) || weekStartUtc.AddDays(7) > NowUtc)
+            throw new InvalidOperationException("끝난 주의 정산만 입력할 수 있어요.");
+        amounts.Validate();
+
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var line = await db.Settlements.Include(s => s.Detail)
+            .SingleOrDefaultAsync(s => s.Id == settlementId && s.BranchId == branchId && s.WeekStartUtc == weekStartUtc)
+            ?? throw new InvalidOperationException("이 지사와 주차에 해당하는 정산을 찾을 수 없어요.");
+        if (line.Status != SettlementStatus.Draft) throw new InvalidOperationException("승인 전 정산만 수정할 수 있어요.");
+
+        line.Deliveries = amounts.Deliveries;
+        line.DeliveryFeeKrw = amounts.DeliveryFeeKrw;
+        line.MissionBonusKrw = amounts.MissionBonusKrw;
+        line.InsuranceKrw = amounts.EmploymentInsuranceKrw + amounts.IndustrialAccidentInsuranceKrw + amounts.HourlyInsuranceKrw;
+        line.WithholdingKrw = amounts.IncomeTaxKrw + amounts.LocalIncomeTaxKrw;
+        line.PayKrw = amounts.ExpectedPayKrw;
+        line.Source = "statement";
+        var detail = line.Detail ?? new WeeklySettlementDetail { WeeklySettlementId = line.Id };
+        detail.PlatformBonusKrw = amounts.PlatformBonusKrw;
+        detail.IncomeTaxKrw = amounts.IncomeTaxKrw;
+        detail.LocalIncomeTaxKrw = amounts.LocalIncomeTaxKrw;
+        detail.EmploymentInsuranceKrw = amounts.EmploymentInsuranceKrw;
+        detail.IndustrialAccidentInsuranceKrw = amounts.IndustrialAccidentInsuranceKrw;
+        detail.HourlyInsuranceKrw = amounts.HourlyInsuranceKrw;
+        detail.OtherDeductionKrw = amounts.OtherDeductionKrw;
+        detail.OtherDeductionReason = amounts.OtherDeductionKrw > 0 ? amounts.OtherDeductionReason!.Trim() : null;
+        detail.VerifiedByUserId = actor.UserId;
+        detail.VerifiedAtUtc = NowUtc;
+        if (line.Detail is null) db.Add(detail);
+        Audit(actor, "settlement.statement", $"settlement:{line.Id}", branchId);
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task ApproveSettlementAsync(Actor actor, int branchId, DateTime weekStartUtc)
     {
         actor.EnsureCanManageBranch(branchId);
         if (actor.Role == Role.Rider) throw new ScopeViolationException("지사장이 승인합니다.");
-        var lines = await db.Settlements.Where(s => s.BranchId == branchId && s.WeekStartUtc == weekStartUtc && s.Status == SettlementStatus.Draft).ToListAsync();
-        if (lines.Count == 0) throw new InvalidOperationException("승인할 정산이 없어요.");
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var lines = await db.Settlements.Where(s => s.BranchId == branchId && s.WeekStartUtc == weekStartUtc
+            && s.Status == SettlementStatus.Draft && s.Detail != null).ToListAsync();
+        if (lines.Count == 0) throw new InvalidOperationException("정산서 금액을 대조한 기사만 승인할 수 있어요.");
         foreach (var s in lines) { s.Status = SettlementStatus.Approved; s.ApprovedByUserId = actor.UserId; s.ApprovedAtUtc = NowUtc; }
         Audit(actor, "settlement.approve", $"{Kst.ToKst(weekStartUtc):yyyy-MM-dd}:{lines.Count}", branchId);
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     // 은행 대량이체 파일(CSV) — 승인된 줄만. 계좌는 여기서만 풀고, 받은 파일은 이체 뒤 지운다(비밀번호 · OTP는 사람이 은행에서 직접).
@@ -922,8 +973,19 @@ public sealed class BranchServices(BranchDbContext db, FieldProtector protector,
 
     public async Task<List<WeeklySettlement>> MySettlementsAsync(Actor actor, int take = 8)
     {
-        var rid = actor.RiderId ?? throw new ScopeViolationException("기사 계정이 아닙니다.");
-        return await db.Settlements.Where(s => s.RiderId == rid && s.Status != SettlementStatus.Draft).OrderByDescending(s => s.WeekStartUtc).Take(take).ToListAsync();
+        if (actor.Role != Role.Rider || actor.RiderId is not int rid) throw new ScopeViolationException("기사 계정이 아닙니다.");
+        return await db.Settlements.Include(s => s.Detail).Where(s => s.RiderId == rid && s.Status != SettlementStatus.Draft)
+            .OrderByDescending(s => s.WeekStartUtc).ThenBy(s => s.BranchId).Take(take).ToListAsync();
+    }
+
+    public sealed record RiderSettlementStatement(WeeklySettlement Settlement, string BranchName);
+
+    public async Task<List<RiderSettlementStatement>> MySettlementStatementsAsync(Actor actor)
+    {
+        var settlements = await MySettlementsAsync(actor);
+        var ids = settlements.Select(s => s.BranchId).Distinct().ToList();
+        var branches = await db.Branches.Where(b => ids.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Name);
+        return settlements.Select(s => new RiderSettlementStatement(s, branches.GetValueOrDefault(s.BranchId, $"지사 {s.BranchId}"))).ToList();
     }
 
     // ── 기사님 소통(한 달에 한 번) ─────────────────────────────────

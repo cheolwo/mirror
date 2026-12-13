@@ -38,6 +38,7 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
     public DbSet<RegionWish> RegionWishes => Set<RegionWish>();
     public DbSet<BossApplication> BossApplications => Set<BossApplication>();
     public DbSet<RiderApplication> RiderApplications => Set<RiderApplication>();   // 기사님 신청(12-05)
+    public DbSet<RiderApplicationAlert> RiderApplicationAlerts => Set<RiderApplicationAlert>();
     public DbSet<SupplyRequest> SupplyRequests => Set<SupplyRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -45,6 +46,11 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
         b.Entity<BranchOffice>().ToTable("branch").HasIndex(x => x.Number).IsUnique();
         b.Entity<BossApplication>().ToTable("boss_application").HasIndex(x => x.ClientKey);
         b.Entity<RiderApplication>().ToTable("rider_application").HasIndex(x => x.ClientKey);
+        var alert = b.Entity<RiderApplicationAlert>().ToTable("rider_application_alert");
+        alert.HasKey(x => x.RiderApplicationId);
+        alert.HasOne(x => x.Application).WithOne(x => x.Alert).HasForeignKey<RiderApplicationAlert>(x => x.RiderApplicationId);
+        alert.HasIndex(x => x.RequestNumber).IsUnique();
+        alert.HasIndex(x => new { x.Status, x.CheckAfterUtc });
         b.Entity<CheckSubmission>().ToTable("check_submission").HasIndex(x => new { x.BranchId, x.Status });
         b.Entity<SupplyRequest>().ToTable("supply_request").HasIndex(x => new { x.BranchId, x.Status });
         b.Entity<RegionWish>().ToTable("region_wish").HasIndex(x => new { x.ClientKey, x.ProvinceCode, x.District });
@@ -77,6 +83,8 @@ public sealed class BranchDbContext(DbContextOptions<BranchDbContext> options) :
         b.Entity<JoinDocument>().ToTable("join_document").HasIndex(x => x.ApplicationId);
         b.Entity<ContactLog>().ToTable("contact_log").HasIndex(x => new { x.BranchId, x.RiderId, x.AtUtc });
         b.Entity<WeeklySettlement>().ToTable("weekly_settlement").HasIndex(x => new { x.BranchId, x.WeekStartUtc, x.RiderId }).IsUnique();
+        b.Entity<WeeklySettlementDetail>().ToTable("weekly_settlement_detail").HasKey(x => x.WeeklySettlementId);
+        b.Entity<WeeklySettlement>().HasOne(x => x.Detail).WithOne().HasForeignKey<WeeklySettlementDetail>(x => x.WeeklySettlementId);
         b.Entity<TransferRequest>().ToTable("transfer_request").HasIndex(x => new { x.RiderId, x.Status });
         b.Entity<BranchNotice>().ToTable("branch_notice").HasIndex(x => new { x.BranchId, x.CreatedAtUtc });
         b.Entity<RiderCompliance>().ToTable("rider_compliance").HasIndex(x => new { x.RiderId, x.Kind, x.CheckedOn });

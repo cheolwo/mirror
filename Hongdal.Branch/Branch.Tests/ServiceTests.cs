@@ -365,20 +365,144 @@ public class LifecycleTests
     {
         using var h = new Harness();
         var week = MissionWeek.StartUtc(Harness.Now).AddDays(-7);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.BuildSettlementAsync(Harness.Manager1, 1, MissionWeek.StartUtc(Harness.Now)));   // 진행 중인 주
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.BuildSettlementAsync(Harness.Manager1, 1, MissionWeek.StartUtc(Harness.Now)));
         var lines = await h.Services.BuildSettlementAsync(Harness.Manager1, 1, week);
         Assert.Equal(6, lines.Count);
-        var biz = lines.Single(l => l.RiderId == 6);
-        Assert.Equal(0, biz.WithholdingKrw);                                                   // 기사 06 = 사업자
-        foreach (var l in lines) Assert.Equal(l.DeliveryFeeKrw + l.MissionBonusKrw - l.InsuranceKrw - l.WithholdingKrw, l.PayKrw);
+        Assert.Equal(0, lines.Single(l => l.RiderId == 6).WithholdingKrw);
+        Assert.All(lines, line =>
+        {
+            Assert.Null(line.Detail);
+            Assert.Equal(line.DeliveryFeeKrw + line.MissionBonusKrw - line.InsuranceKrw - line.WithholdingKrw, line.PayKrw);
+        });
         await Assert.ThrowsAsync<ScopeViolationException>(() => h.Services.ApproveSettlementAsync(Harness.Manager2, 1, week));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.TransferCsvAsync(Harness.Manager1, 1, week));   // 승인 전
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.ApproveSettlementAsync(Harness.Manager1, 1, week));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.TransferCsvAsync(Harness.Manager1, 1, week));
+
+        var id = lines.Single(l => l.RiderId == 1).Id;
+        var amounts = new SettlementStatementAmounts(
+            Deliveries: 21, DeliveryFeeKrw: 100_000, PlatformBonusKrw: 12_000, MissionBonusKrw: 8_000,
+            IncomeTaxKrw: 3_300, LocalIncomeTaxKrw: 330, EmploymentInsuranceKrw: 850,
+            IndustrialAccidentInsuranceKrw: 1_060, HourlyInsuranceKrw: 2_000, OtherDeductionKrw: 550,
+            ExpectedPayKrw: 111_910, OtherDeductionReason: "정산서 조정 금액");
+        await Assert.ThrowsAsync<ScopeViolationException>(() => h.Services.RecordSettlementStatementAsync(Harness.Manager2, 1, week, id, amounts));
+        await Assert.ThrowsAsync<ScopeViolationException>(() => h.Services.RecordSettlementStatementAsync(Harness.Rider(1), 1, week, id, amounts));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.RecordSettlementStatementAsync(Harness.Owner, 2, week, id, amounts));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.RecordSettlementStatementAsync(Harness.Manager1, 1, week.AddDays(-7), id, amounts));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.RecordSettlementStatementAsync(Harness.Manager1, 1, week, id, amounts with { ExpectedPayKrw = 111_911 }));
+        Assert.Null((await h.Services.SettlementWeekAsync(Harness.Manager1, 1, week)).Single(line => line.Id == id).Detail);
+
+        await h.Services.RecordSettlementStatementAsync(Harness.Manager1, 1, week, id, amounts);
+        Assert.Empty(await h.Services.MySettlementsAsync(Harness.Rider(1)));
+        foreach (var delivery in h.Db.Deliveries.Where(d => d.BranchId == 1 && d.RiderId == 1
+            && d.CompletedAtUtc >= week && d.CompletedAtUtc < week.AddDays(7)))
+            delivery.Status = DeliveryStatus.Canceled;
+        await h.Db.SaveChangesAsync();
+        h.Db.ChangeTracker.Clear();
+        var rebuilt = (await h.Services.BuildSettlementAsync(Harness.Manager1, 1, week)).Single(line => line.RiderId == 1);
+        Assert.Equal(id, rebuilt.Id);
+        Assert.NotNull(rebuilt.Detail);
+        Assert.Equal(amounts.ExpectedPayKrw, rebuilt.PayKrw);
+
         await h.Services.ApproveSettlementAsync(Harness.Manager1, 1, week);
+        Assert.All((await h.Services.SettlementWeekAsync(Harness.Manager1, 1, week)).Where(line => line.Id != id),
+            line => Assert.Equal(SettlementStatus.Draft, line.Status));
+        var changed = amounts with { PlatformBonusKrw = 13_000, ExpectedPayKrw = 112_910 };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.RecordSettlementStatementAsync(Harness.Manager1, 1, week, id, changed));
+        await Assert.ThrowsAsync<ScopeViolationException>(() => h.Services.TransferCsvAsync(Harness.Manager2, 1, week));
         var csv = await h.Services.TransferCsvAsync(Harness.Manager1, 1, week);
         Assert.StartsWith("은행,계좌번호,예금주,금액", csv);
-        Assert.Contains("시험은행,000-0000-0001,시험기사1,", csv);
-        Assert.Single(await h.Services.MySettlementsAsync(Harness.Rider(1)));
-        Assert.Empty(await h.Services.MySettlementsAsync(new Actor(99, Role.Rider, null, 50, "기사 50")));
+        Assert.StartsWith("시험은행,000-0000-0001,시험기사1,111910,", Assert.Single(csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1)));
+
+        h.Db.ChangeTracker.Clear();
+        var statement = Assert.Single(await h.Services.MySettlementStatementsAsync(Harness.Rider(1)));
+        Assert.Equal(h.Db.Branches.Single(b => b.Id == 1).Name, statement.BranchName);
+        var mine = statement.Settlement;
+        Assert.Equal(id, mine.Id);
+        Assert.Equal(SettlementStatus.Exported, mine.Status);
+        Assert.Equal(amounts.Deliveries, mine.Deliveries);
+        Assert.Equal(amounts.DeliveryFeeKrw, mine.DeliveryFeeKrw);
+        Assert.Equal(amounts.MissionBonusKrw, mine.MissionBonusKrw);
+        Assert.Equal(amounts.ExpectedPayKrw, mine.PayKrw);
+        var detail = Assert.IsType<WeeklySettlementDetail>(mine.Detail);
+        Assert.Equal(amounts.PlatformBonusKrw, detail.PlatformBonusKrw);
+        Assert.Equal(amounts.IncomeTaxKrw, detail.IncomeTaxKrw);
+        Assert.Equal(amounts.LocalIncomeTaxKrw, detail.LocalIncomeTaxKrw);
+        Assert.Equal(amounts.EmploymentInsuranceKrw, detail.EmploymentInsuranceKrw);
+        Assert.Equal(amounts.IndustrialAccidentInsuranceKrw, detail.IndustrialAccidentInsuranceKrw);
+        Assert.Equal(amounts.HourlyInsuranceKrw, detail.HourlyInsuranceKrw);
+        Assert.Equal(amounts.OtherDeductionKrw, detail.OtherDeductionKrw);
+        Assert.Equal(amounts.OtherDeductionReason, detail.OtherDeductionReason);
+        Assert.Empty(await h.Services.MySettlementStatementsAsync(Harness.Rider(2)));
+        Assert.Empty(await h.Services.MySettlementsAsync(Harness.Rider(50)));
+    }
+
+    [Fact]
+    public async Task Weekly_settlement_excludes_canceled_deliveries_and_removes_empty_draft()
+    {
+        using var h = new Harness();
+        var week = MissionWeek.StartUtc(Harness.Now).AddDays(-7);
+        h.Db.Deliveries.RemoveRange(h.Db.Deliveries.Where(d => d.RiderId == 1));
+        h.Db.MissionRules.Single().Threshold = 1;
+        var first = new Delivery { BranchId = 1, RiderId = 1, CompletedAtUtc = week.AddHours(1), FeeKrw = 4_000, Status = DeliveryStatus.Completed };
+        var second = new Delivery { BranchId = 1, RiderId = 1, CompletedAtUtc = week.AddHours(2), FeeKrw = 6_000, Status = DeliveryStatus.Completed };
+        h.Db.Deliveries.AddRange(first, second,
+            new Delivery { BranchId = 1, RiderId = 1, CompletedAtUtc = week.AddHours(3), FeeKrw = 5_410, Status = DeliveryStatus.Canceled },
+            new Delivery { BranchId = 2, RiderId = 1, CompletedAtUtc = week.AddHours(4), FeeKrw = 4_770, Status = DeliveryStatus.Canceled });
+        await h.Db.SaveChangesAsync();
+
+        var draft = (await h.Services.BuildSettlementAsync(Harness.Manager1, 1, week)).Single(line => line.RiderId == 1);
+        Assert.Equal(2, draft.Deliveries);
+        Assert.Equal(10_000, draft.DeliveryFeeKrw);
+        Assert.Equal(1_000, draft.MissionBonusKrw);
+        Assert.Equal(360, draft.WithholdingKrw);
+        Assert.Equal(10_640, draft.PayKrw);
+
+        first.Status = DeliveryStatus.Canceled;
+        second.Status = DeliveryStatus.Canceled;
+        await h.Db.SaveChangesAsync();
+        h.Db.ChangeTracker.Clear();
+
+        var rebuilt = await h.Services.BuildSettlementAsync(Harness.Manager1, 1, week);
+        Assert.DoesNotContain(rebuilt, line => line.RiderId == 1);
+        Assert.NotEmpty(rebuilt);
+        Assert.False(await h.Db.Settlements.AnyAsync(line => line.Id == draft.Id));
+        Assert.Equal(4, await h.Db.Deliveries.CountAsync(d => d.RiderId == 1 && d.Status == DeliveryStatus.Canceled));
+    }
+
+    [Fact]
+    public async Task Weekly_settlement_zero_is_verified_and_legacy_approval_remains_visible()
+    {
+        using var h = new Harness();
+        var week = MissionWeek.StartUtc(Harness.Now).AddDays(-7);
+        var drafts = await h.Services.BuildSettlementAsync(Harness.Manager1, 1, week);
+        var draft = drafts.Single(line => line.RiderId == 6);
+        var legacy = Payroll.Line(1, h.Db.Riders.Single(rider => rider.Id == 6), week.AddDays(-7), 10, 60_000, 0);
+        legacy.Status = SettlementStatus.Approved;
+        h.Db.Settlements.Add(legacy);
+        await h.Db.SaveChangesAsync();
+        // 상세 테이블을 도입하기 전 DB에 적용해도 기존 승인은 그대로 조회된다.
+        await h.Db.Database.ExecuteSqlRawAsync("DROP TABLE weekly_settlement_detail");
+        SchemaAdd.EnsureNewTables(h.Db);
+        SchemaAdd.EnsureNewTables(h.Db);
+
+        var zero = new SettlementStatementAmounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        await h.Services.RecordSettlementStatementAsync(Harness.Manager1, 1, week, draft.Id, zero);
+        await h.Services.ApproveSettlementAsync(Harness.Manager1, 1, week);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.TransferCsvAsync(Harness.Manager1, 1, week));
+        h.Db.ChangeTracker.Clear();
+
+        var mine = await h.Services.MySettlementsAsync(Harness.Rider(6));
+        Assert.Collection(mine, current =>
+        {
+            Assert.Equal(draft.Id, current.Id);
+            Assert.Equal(0, current.PayKrw);
+            Assert.Equal(0, Assert.IsType<WeeklySettlementDetail>(current.Detail).EmploymentInsuranceKrw);
+        }, older =>
+        {
+            Assert.Equal(legacy.Id, older.Id);
+            Assert.Equal(60_000, older.PayKrw);
+            Assert.Null(older.Detail);
+        });
     }
 }
 
@@ -701,11 +825,15 @@ public class DeliveryImportTests
         var (imp, dir) = Make(h);
         var m1 = Harness.Manager1;
         var csv = "주문번호,라이더ID,배달완료일시,배달료,상태\n" +
-                  "Z1,hong01,2026-11-20 12:00,4000,완료\n" +
-                  "Z2,hong01,2026-11-20 12:30,3500,취소\n" +
-                  "Z3,hong02,2026-11-20 13:00,5000,완료\n" +
+                  "Z1,hong01,2026-11-20 12:00,4000,배달 완료\n" +
+                  "Z2,hong01,2026-11-20 12:30,3500,배달취소\n" +
+                  "Z3,hong02,2026-11-20 13:00,5000,Delivered\n" +
                   "Z4,nobody,2026-11-20 13:10,3000,완료\n" +
-                  "Z5,hong02,모름,3000,완료\n";
+                  "Z5,hong02,모름,3000,완료\n" +
+                  "Z6,hong01,2026-11-20 13:10,6000,배달 중\n" +
+                  "Z7,hong01,2026-11-20 13:20,6000,픽업완료\n" +
+                  "Z8,hong01,2026-11-20 13:30,6000,\n" +
+                  "Z9,hong01,2026-11-20 13:40,6000,미확인\n";
         var bytes = System.Text.Encoding.UTF8.GetBytes(csv);
         await Assert.ThrowsAsync<ScopeViolationException>(() => imp.StageAsync(Harness.Manager2, 1, "a.csv", bytes));
         var st = await imp.StageAsync(m1, 1, "a.csv", bytes);
@@ -713,10 +841,11 @@ public class DeliveryImportTests
         Assert.Equal(3, plan.Ready);                         // Z1 · Z2(취소로) · Z3
         Assert.Equal(9000, plan.FeeKrw);                     // 완료만
         Assert.Single(plan.Unmatched);                       // nobody
-        Assert.Single(plan.Bad);                             // 시각 모름
+        Assert.Equal(new[] { 6, 7, 8, 9, 10 }, plan.Bad.Select(row => row.Line));
         var done = await imp.CommitAsync(m1, 1, st.Token, st.Mapping);
         Assert.Equal(3, done.Added);
         Assert.Equal(2, h.Db.Deliveries.Count(d => d.ImportId == done.Id && d.Status == DeliveryStatus.Completed));
+        Assert.Equal(3_500, h.Db.Deliveries.Single(d => d.ImportId == done.Id && d.Status == DeliveryStatus.Canceled).FeeKrw);
 
         // 같은 파일 다시 → 겹침으로 0건, 지난 열 맞춤 기억
         var again = await imp.StageAsync(m1, 1, "a.csv", bytes);
@@ -938,10 +1067,10 @@ public class CheckSubmissionTests
         var file = new byte[] { 9, 8, 7 };
         // 기사 06은 면허 확인 기한이 지난 시험 자료
         Assert.Equal(EligibilityLevel.Blocked, (await h.Services.RiderStatusesAsync(Harness.Manager1, 1)).Single(r => r.Rider.Id == 6).Overall);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => cs.SubmitAsync(Harness.Rider(6), ComplianceKind.CriminalRecord, "image/png", file, null, null, false));   // 동의 없이 회보서 못 올림
-        await Assert.ThrowsAsync<InvalidOperationException>(() => cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "text/html", file, null, null, false));
-        await cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "image/png", file, null, null, false);
-        await cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "image/png", file, null, null, false);                                                    // 다시 올리면 바뀜
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cs.SubmitAsync(Harness.Rider(6), ComplianceKind.CriminalRecord, "image/png", file, null, null));   // 범죄경력은 기사님이 올리지 않음
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "text/html", file, null, null));
+        await cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "image/png", file, null, null);
+        await cs.SubmitAsync(Harness.Rider(6), ComplianceKind.LicenseValidity, "image/png", file, null, null);                                                    // 다시 올리면 바뀜
         var id = Assert.Single(await cs.PendingAsync(Harness.Manager1, 1)).Check.Id;
         Assert.Single(Directory.GetFiles(dir));
         await Assert.ThrowsAsync<ScopeViolationException>(() => cs.PendingAsync(Harness.Manager2, 1));
@@ -956,13 +1085,13 @@ public class CheckSubmissionTests
         Assert.Empty(await cs.PendingAsync(Harness.Manager1, 1));
 
         // 다시 올려 달라 → 기록 없음 · 문제 있음 → 배달 중지
-        await cs.SubmitAsync(Harness.Rider(1), ComplianceKind.PaidTransportInsurance, "application/pdf", file, new DateOnly(2027, 6, 1), "개인 유상운송보험", false);
+        await cs.SubmitAsync(Harness.Rider(1), ComplianceKind.PaidTransportInsurance, "application/pdf", file, new DateOnly(2027, 6, 1), "개인 유상운송보험");
         var id2 = Assert.Single(await cs.PendingAsync(Harness.Manager1, 1)).Check.Id;
         var before = h.Db.Compliance.Count();
         await cs.ReviewAsync(Harness.Manager1, id2, CheckService.Verdict.Redo, "유상운송이 안 보여요");
         Assert.Equal(before, h.Db.Compliance.Count());
         Assert.Equal(CheckSubmitStatus.Returned, (await cs.MyLatestAsync(Harness.Rider(1)))[ComplianceKind.PaidTransportInsurance].Status);
-        await cs.SubmitAsync(Harness.Rider(1), ComplianceKind.PaidTransportInsurance, "application/pdf", file, new DateOnly(2027, 6, 1), null, false);
+        await cs.SubmitAsync(Harness.Rider(1), ComplianceKind.PaidTransportInsurance, "application/pdf", file, new DateOnly(2027, 6, 1), null);
         var id3 = Assert.Single(await cs.PendingAsync(Harness.Manager1, 1)).Check.Id;
         await cs.ReviewAsync(Harness.Manager1, id3, CheckService.Verdict.Bad, null);
         Assert.Equal(EligibilityLevel.Blocked, (await h.Services.RiderStatusesAsync(Harness.Manager1, 1)).Single(r => r.Rider.Id == 1).Overall);
@@ -992,6 +1121,8 @@ public class CheckSubmissionTests
         Assert.Single(Directory.GetFiles(dir));
         Assert.Contains(await h.Services.RiderStatusesAsync(Harness.Manager1, 1), r => r.Rider.Id == rider.Id && r.Overall == EligibilityLevel.Blocked);   // 등록 중 기사님도 기사 확인에 보임
         await Assert.ThrowsAsync<InvalidOperationException>(() => h.Services.ActivateAsync(Harness.Manager1, rider.Id));
+        var me = await h.Services.MyInfoAsync(new Actor(99, Role.Rider, null, 1, "기사 01"));
+        Assert.DoesNotContain(me.Checks, i => i.Kind == ComplianceKind.CriminalRecord);                                                              // 기사님 화면엔 범죄경력 없음
         await Assert.ThrowsAsync<ScopeViolationException>(() => j.ConfirmKeptAsync(Harness.Manager2, app.Id));
         Assert.Equal(1, await j.ConfirmKeptAsync(Harness.Manager1, app.Id));
         Assert.Empty(Directory.GetFiles(dir));

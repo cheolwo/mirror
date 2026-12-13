@@ -185,6 +185,13 @@ public sealed class DeliveryImporter(BranchDbContext db, FieldProtector protecto
 
     private sealed record Row(int Line, int RiderId, DateTime Utc, int FeeKrw, string? Store, DeliveryStatus Status, string? External);
 
+    private static DeliveryStatus? ReadStatus(string value) => Regex.Replace(value, @"\s", "").ToLowerInvariant() switch
+    {
+        "완료" or "배달완료" or "전달완료" or "배송완료" or "completed" or "delivered" => DeliveryStatus.Completed,
+        "취소" or "배달취소" or "전달취소" or "배송취소" or "주문취소" or "배차취소" or "취소완료" or "배달취소완료" or "주문취소완료" or "cancelled" or "canceled" => DeliveryStatus.Canceled,
+        _ => null
+    };
+
     private async Task<(Plan Plan, List<Row> Ready, string Hash, string FileName, string[] Header)> BuildAsync(Actor actor, int branchId, string token, ImportMapping m)
     {
         actor.EnsureCanManageBranch(branchId);
@@ -214,7 +221,9 @@ public sealed class DeliveryImporter(BranchDbContext db, FieldProtector protecto
             if (!byKey.TryGetValue(Norm(who), out var rider)) { unmatched[who] = unmatched.GetValueOrDefault(who) + 1; continue; }
             if (TableReader.ParseKst(cells[m.TimeCol]) is not { } kst) { bad.Add((line, $"시각을 못 읽음: {cells[m.TimeCol]}")); continue; }
             if (TableReader.ParseWon(cells[m.FeeCol]) is not { } fee || fee < 0 || fee > 10_000_000) { bad.Add((line, $"배달료를 못 읽음: {cells[m.FeeCol]}")); continue; }
-            var status = m.StatusCol >= 0 && cells[m.StatusCol].Contains("취소") ? DeliveryStatus.Canceled : DeliveryStatus.Completed;
+            // 상태 열을 생략한 파일은 이미 완료 건으로 선별된 합계 또는 목록이다.
+            var status = m.StatusCol < 0 ? DeliveryStatus.Completed : ReadStatus(cells[m.StatusCol]);
+            if (status is null) { bad.Add((line, "완료나 취소를 확인할 수 없는 상태라 건너뛰었어요.")); continue; }
             var store = m.StoreCol >= 0 && cells[m.StoreCol].Trim() is { Length: > 0 } st ? st[..Math.Min(st.Length, 60)] : null;
             var ext = m.ExternalCol >= 0 && cells[m.ExternalCol].Trim() is { Length: > 0 } ex ? ex[..Math.Min(ex.Length, 60)] : null;
             var count = m.CountCol >= 0 ? TableReader.ParseWon(cells[m.CountCol]) ?? 1 : 1;
@@ -222,7 +231,7 @@ public sealed class DeliveryImporter(BranchDbContext db, FieldProtector protecto
             var utc = Kst.ToUtc(kst);
             // 합계 줄(건수 > 1)은 건마다 나눠 넣음 — 나머지 원은 첫 건에
             for (var k = 0; k < count; k++)
-                ready.Add(new Row(line, rider.Id, utc.AddSeconds(k), fee / count + (k == 0 ? fee % count : 0), store, status, ext is null ? null : count > 1 ? $"{ext}#{k + 1}" : ext));
+                ready.Add(new Row(line, rider.Id, utc.AddSeconds(k), fee / count + (k == 0 ? fee % count : 0), store, status.Value, ext is null ? null : count > 1 ? $"{ext}#{k + 1}" : ext));
         }
 
         // 겹침: 배달 번호가 있으면 번호로, 없으면 (기사 · 시각 · 배달료)가 같은 기록
@@ -258,7 +267,7 @@ public sealed class DeliveryImporter(BranchDbContext db, FieldProtector protecto
     public async Task<DeliveryImport> CommitAsync(Actor actor, int branchId, string token, ImportMapping m)
     {
         var (plan, ready, hash, fileName, header) = await BuildAsync(actor, branchId, token, m);
-        if (ready.Count == 0) throw new InvalidOperationException("넣을 배달이 없어요(모두 겹치거나 기사님을 못 찾음).");
+        if (ready.Count == 0) throw new InvalidOperationException("넣을 배달 기록이 없어요. 미리 보기에서 상태와 제외된 줄을 확인해 주세요.");
         var imp = new DeliveryImport { BranchId = branchId, FileName = fileName.Length > 120 ? fileName[..120] : fileName, FileHash = hash, Rows = plan.Rows, Added = ready.Count,
             Skipped = plan.Rows - ready.Select(r => r.Line).Distinct().Count(), FromUtc = ready.Min(r => r.Utc), ToUtc = ready.Max(r => r.Utc), ByUserId = actor.UserId, AtUtc = NowUtc };
         db.DeliveryImports.Add(imp);

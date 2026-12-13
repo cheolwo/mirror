@@ -1,0 +1,45 @@
+<div class="availability-scroll" tabindex="0" role="region" aria-label="@Title">
+    <table class="availability-grid" aria-label="@Title">
+        <thead>
+            <tr>
+                <th scope="col">시간대</th>
+                @foreach (var day in RiderAvailability.Days)
+                {
+                    <th scope="col" abbr="@($"{day.Label}요일")">@day.Label</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var slot in RiderAvailability.Slots)
+            {
+                <tr>
+                    <th scope="row">@slot.Label</th>
+                    @foreach (var day in RiderAvailability.Days)
+                    {
+                        var key = RiderAvailability.Key(day.Key, slot.Key);
+                        @if (Counts is null)
+                        {
+                            <td>
+                                <label class="availability-cell">
+                                    <input type="checkbox" name="Times" value="@key" checked="@Selected.Contains(key)"
+                                           aria-label="@($"{day.Label}요일 {slot.Label}")" />
+                                </label>
+                            </td>
+                        }
+                        else
+                        {
+                            var count = Counts.GetValueOrDefault(key);
+                            <td class="@(count == 0 ? "sub" : "availability-count")">@count</td>
+                        }
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter] public string[] Selected { get; set; } = [];
+    [Parameter] public IReadOnlyDictionary<string, int>? Counts { get; set; }
+    private string Title => Counts is null ? "요일과 시간대 선택" : "요일과 시간대별 신청 인원";
+}

@@ -74,6 +74,32 @@ WantedBy=multi-user.target
 sudo systemctl enable --now hongdal
 ```
 
+## 2-1. 새 기사 신청 대표 알림톡
+
+첫 화면의 기사 모집 신청(`/apply`)에서 처음 저장한 건마다 같은 거래 안에서 발송 대기 한 건을 만든다. 입력 오류·수정 신청·기존 데이터에는 새 대기 건이 생기지 않는다. 대표가 신청 관리(`/applicants`)에서 발송 대기·결과를 확인한다. SENS 접수 응답의 메시지 ID로 수신 상태를 조회한다. ID 없이 응답이 끊긴 건은 확인이 필요한 상태로 기록하고 자동으로 다시 보내지 않는다.
+
+네이버클라우드 SENS의 Biz Message 프로젝트에 사업자 인증된 카카오톡 채널을 등록하고, 아래 문구와 `신청 관리` 웹 링크 버튼을 템플릿으로 검수받는다. 모바일·PC 버튼을 실제 운영에 쓸 홍달 HTTPS 주소의 `/applicants`로 설정한다. 신청자 정보는 본문에 넣지 않으며, 신청 내용은 홍달에서 로그인한 뒤 확인한다. [채널 등록](https://guide.ncloud-docs.com/docs/sens-ktchannel) · [템플릿 등록](https://guide.ncloud-docs.com/docs/sens-attemplate) · [SENS 알림톡 전송](https://api.ncloud-docs.com/docs/sens-alimtalk-send)
+
+```text
+홍달 기사님 신청이 접수됐습니다.
+신청 관리에서 내용을 확인해 주세요.
+```
+
+채널과 템플릿 승인, 수신번호와 발송 요금을 확인한 뒤 서버 비밀 설정에 넣는 값이다. 프로젝트에 필요한 조회·발송 권한의 SENS API 키를 사용한다. 실제 모집과 로그인(`Branch__ApplyOpen`, `Branch__LoginOpen`)이 열린 운영 환경에서만 자동 발송한다. [SENS 권한](https://guide.ncloud-docs.com/docs/sens-subaccount)
+
+```ini
+Branch__ApplicationAlimtalk__Enabled=true
+Branch__ApplicationAlimtalk__ServiceId=<Biz Message 서비스 ID>
+Branch__ApplicationAlimtalk__ChannelId=<@로 시작하는 채널 검색용 ID>
+Branch__ApplicationAlimtalk__TemplateCode=<승인된 코드>
+Branch__ApplicationAlimtalk__AccessKey=<SENS API Access Key>
+Branch__ApplicationAlimtalk__SecretKey=<SENS API Secret Key>
+Branch__ApplicationAlimtalk__RecipientPhone=<대표 카카오톡 수신 번호>
+Branch__ApplicationAlimtalk__ApplicantsUrl=<승인 템플릿과 같은 홍달 HTTPS 신청 관리 주소>
+```
+
+처음 활성화할 때는 신규 신청 대기 건을 확인한다. 설정 전이라도 새로 접수된 신청은 대기열에 남을 수 있다. 모집을 열기 전 단건 시험은 승인된 템플릿과 지정 번호로 SENS API에서 진행한다. 접수(HTTP 202), 수신 성공, 휴대폰 알림 확인을 각각 기록한다. API와 콘솔의 발송 이력에서 결과를 대조한다. SMS 대체 발송은 사용하지 않는다. [SENS 발송 이력](https://guide.ncloud-docs.com/docs/sens-atmessage)
+
 ## 3. https (자물쇠) — Caddy
 Caddy가 인증서(Let's Encrypt, 무료)를 알아서 받고 갱신한다. `/etc/caddy/Caddyfile`:
 ```

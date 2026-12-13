@@ -16,7 +16,7 @@ public sealed class RiderApplication
     public string? District { get; set; }             // 구(서울) 또는 시 · 군 이름
     public string WeeklyBand { get; set; } = "";      // 100건 아래 · 100~200건 · 200건 넘게
     public string Current { get; set; } = "";         // 지금 배달: 배민커넥트 · 다른 협력사 · 처음
-    public string Times { get; set; } = "";           // 주로 타는 때(쉼표): 점심 · 저녁 · 심야 · 주말
+    public string Times { get; set; } = "";           // 선택 응답(쉼표): 요일:시간대, varies, 기존 시간대 이름
     public string Vehicle { get; set; } = "";         // 탈 것
     public string StartWhen { get; set; } = "";       // 언제부터
     public string? Note { get; set; }                 // 하고 싶은 말(300자)
@@ -24,4 +24,5 @@ public sealed class RiderApplication
     public DateTime PrivacyAgreedAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime UpdatedAtUtc { get; set; }
+    public RiderApplicationAlert? Alert { get; set; }
 }

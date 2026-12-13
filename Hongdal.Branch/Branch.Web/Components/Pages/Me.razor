@@ -30,7 +30,7 @@
     @if (week is not null)
     {
         <a class="card pay link-card" href="/me/pay">
-            <div class="row between"><span class="strong">이번 주 받을 돈 <span class="chip">예정</span></span><span class="sub">@week.Label ›</span></div>
+            <div class="row between"><span class="strong">이번 주 잠정 집계</span><span class="sub">@week.Label ›</span></div>
             <p class="money">@Mask.Won(week.PayKrw)</p>
             <div class="bar"><i style="width:@Pct(Math.Min(week.Completed, week.Threshold), week.Threshold)%"></i><b style="width:@Pct(week.Over, week.Threshold)%"></b></div>
             <p class="sub tight">@(week.Completed)건 · @(week.Over > 0 ? $"{week.Threshold}건 넘김 — 한 건마다 +{Mask.Won(week.BonusPerDeliveryKrw)}" : $"{week.Threshold - week.Completed}건 더 타면 한 건마다 +{Mask.Won(week.BonusPerDeliveryKrw)}")</p>
@@ -49,7 +49,7 @@
 
     <p class="menu-title">정산</p>
     <ul class="mymenu">
-        <li><a href="/me/pay"><span>이번 주 받을 돈</span><span class="v">@(week is null ? "" : Mask.Won(week.PayKrw))</span></a></li>
+        <li><a href="/me/pay"><span>이번 주 잠정 집계</span><span class="v">@(week is null ? "" : Mask.Won(week.PayKrw))</span></a></li>
         <li><a href="/me/settlements"><span>지난 정산</span><span class="v">@(settlements.Count == 0 ? "아직 없음" : Mask.Won(settlements[0].PayKrw))</span></a></li>
     </ul>
 

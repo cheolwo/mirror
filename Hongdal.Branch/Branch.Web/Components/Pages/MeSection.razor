@@ -11,14 +11,18 @@
 else if (Section == "pay" && week is not null)
 {
     <section class="card pay">
-        <div class="row between"><span class="strong">받을 돈 <span class="chip">예정</span></span><span class="sub">@week.Label</span></div>
+        <div class="row between"><span class="strong">보험료 반영 전 <span class="chip">잠정</span></span><span class="sub">@week.Label</span></div>
         <p class="money">@Mask.Won(week.PayKrw)</p>
         <ul class="list kv">
             <li><span>배달료 <small class="sub">@(week.Completed)건</small></span><span>@Mask.Won(week.FeeKrw)</span></li>
             <li><span>홍달 미션 보너스 <small class="sub">@(week.Over)건 × @Mask.Won(week.BonusPerDeliveryKrw)</small></span><span class="red">+@Mask.Won(week.BonusKrw)</span></li>
-            <li><span>원천세 <small class="sub">@(week.Income switch { IncomeType.Withholding33 => "3.3%", IncomeType.BusinessInvoice => "사업자 — 없음", _ => "방식 확인 전" })</small></span><span>−@Mask.Won(week.WithholdingKrw)</span></li>
-            <li><span>보험료 등 <small class="sub">배민 정산서가 오면 빠져요</small></span><span class="sub">확인 필요</span></li>
+            <li><span>원천세 <small class="sub">잠정</small></span><span>@(week.Income == IncomeType.NeedsCheck ? "미확인" : $"−{Mask.Won(week.WithholdingKrw)}")</span></li>
+            <li><span>고용보험</span><span class="sub">미확인</span></li>
+            <li><span>산재보험</span><span class="sub">미확인</span></li>
+            <li><span>시간제 유상운송보험·기타 공제</span><span class="sub">미확인</span></li>
         </ul>
+        <p class="sub">플랫폼 미션·프로모션과 실제 공제는 주가 끝난 뒤 정산 자료로 확인해요.</p>
+        <a href="/me/settlements" class="btn small ghost">확정된 정산 명세 보기</a>
     </section>
     <section class="card">
         <h2>홍달 미션</h2>
@@ -36,26 +40,24 @@ else if (Section == "pay" && week is not null)
     <section class="card">
         <h2>언제 받나요</h2>
         <p>@(Kst.ToKst(week.EndUtc).ToString("MM.dd"))(수) 06:00에 주가 끝나면 지사장이 정산을 확정하고 은행 이체를 해요.</p>
-        <p class="sub">지급일은 배민 계약 뒤 정해져요 <span class="chip warn">확인 필요</span> · 지금 금액은 시험 자료예요.</p>
+        <p class="sub">지급 일정은 소속 지사 안내에서 확인해 주세요.</p>
     </section>
 }
 else if (Section == "settlements")
 {
     @if (settlements.Count == 0) { <section class="card"><p class="sub">아직 확정된 주정산이 없어요.</p></section> }
-    @foreach (var x in settlements)
+    @foreach (var statement in settlements)
     {
+        var x = statement.Settlement;
         <section class="card">
-            <div class="row between"><span class="strong">@MissionWeek.Label(x.WeekStartUtc)</span>@(x.Status == SettlementStatus.Exported ? Chip("이체 넘김", "ok") : Chip("확정 · 이체 준비", ""))</div>
+            <div class="row between wrap"><h2>@statement.BranchName 지사</h2>@(x.Status == SettlementStatus.Exported ? Chip("이체 파일 생성", "") : Chip("정산 승인", "ok"))</div>
+            <p class="sub">@Kst.ToKst(x.WeekStartUtc).ToString("yyyy.MM.dd HH:mm") ~ @Kst.ToKst(x.WeekStartUtc.AddDays(7)).ToString("MM.dd HH:mm") · 한국 시간</p>
             <p class="big">@Mask.Won(x.PayKrw) <small>@(x.Deliveries)건</small></p>
-            <ul class="list kv">
-                <li><span>배달료</span><span>@Mask.Won(x.DeliveryFeeKrw)</span></li>
-                <li><span>홍달 미션 보너스</span><span class="red">+@Mask.Won(x.MissionBonusKrw)</span></li>
-                <li><span>보험료 등</span><span>−@Mask.Won(x.InsuranceKrw)</span></li>
-                <li><span>원천세</span><span>−@Mask.Won(x.WithholdingKrw)</span></li>
-            </ul>
+            <SettlementBreakdown Line="x" />
+            <p class="sub">실제 입금은 은행 거래 내역에서 확인해 주세요. 금액이 다르면 이 명세의 지사명과 정산 기간을 알려 주세요.</p>
         </section>
     }
-    <p class="sub">최근 8주까지 보여요. 계좌번호는 화면에 나오지 않아요.</p>
+    <p class="sub">최근 정산 명세를 8건까지 보여 줘요.</p>
 }
 else if (Section == "gifts")
 {
@@ -144,11 +146,10 @@ else if (Section == "checks")
         <p class="sub">면허 효력 · 유상운송보험은 배민 협력사가 분기마다 확인해야 해요. 아래에서 화면 · 증권을 올리면 지사장이 보고 바로 「확인 끝」으로 바꿔요. 올린 파일은 지사장이 확인하는 순간 지우고, 확인한 날만 남겨요.</p>
     </section>
     @if (message is not null) { <p class="chip @(error ? "bad" : "ok")">@message</p> }
-    @foreach (var k in CheckService.Kinds)
+    @foreach (var k in CheckService.RiderKinds)
     {
         var item = info.Checks.FirstOrDefault(c => c.Kind == k);
         var last = myChecks.GetValueOrDefault(k);
-        if (k == ComplianceKind.CriminalRecord && item?.Level == EligibilityLevel.Ok) { continue; }   // 범죄경력은 한 번만
         <form method="post" @formname="@($"chk{(int)k}")" @onsubmit="Noop" enctype="multipart/form-data" class="card vform">
             <AntiforgeryToken /><input type="hidden" name="op" value="check" /><input type="hidden" name="Kind" value="@((int)k)" />
             <h2>@CheckService.Name(k) 올리기</h2>
@@ -164,12 +165,6 @@ else if (Section == "checks")
                 <p class="sub">증권에 「유상운송용」 · 유효기간 · 대인 한도가 보여야 해요. 시간제보험이면 배민커넥트 앱의 보험 화면을 찍어 주세요.</p>
                 <label>보험 종류 <select name="Ins"><option value="개인 유상운송보험">개인 유상운송보험</option><option value="시간제보험(배민커넥트)">시간제보험(배민커넥트)</option></select></label>
                 <label>보험 만기일(개인 보험) <input type="date" name="Until" /></label>
-            }
-            else
-            {
-                <p class="sub">경찰청 사이트에서 본인 인증 후 무료로 바로 뗄 수 있어요(24시간). 지사장은 「이상 없음」만 확인하고 내용은 적지 않아요.</p>
-                <p class="row gap wrap"><a class="btn small ghost" href="https://crims.police.go.kr" target="_blank" rel="noopener">범죄경력회보서 발급하러 가기 ›</a></p>
-                <label class="check"><input type="checkbox" name="CrimOk" value="true" required /> 범죄경력 확인에 동의해요(올린 회보서는 확인하는 순간 지워요)</label>
             }
             <label>사진 · PDF <input type="file" name="File" accept="image/*,application/pdf" required /></label>
             <button class="btn red block">@(last?.Status == CheckSubmitStatus.Pending ? "다시 올리기" : "보내기")</button>
@@ -272,7 +267,7 @@ else { <p class="sub">없는 메뉴예요. <a href="/me">내 정보로</a></p> }
     private BranchServices.MyInfo? info;
     private BranchServices.RiderWeek? week;
     private List<GiftSend> gifts = [];
-    private List<WeeklySettlement> settlements = [];
+    private List<BranchServices.RiderSettlementStatement> settlements = [];
     private bool giftConsent;
     private Actor? actor;
     private Task Noop() => Task.CompletedTask;
@@ -285,7 +280,7 @@ else { <p class="sub">없는 메뉴예요. <a href="/me">내 정보로</a></p> }
 
     private string Title => Section switch
     {
-        "pay" => "이번 주 받을 돈", "settlements" => "지난 정산", "gifts" => "받은 응원 선물", "profile" => "내 정보",
+        "pay" => "이번 주 잠정 집계", "settlements" => "지난 정산", "gifts" => "받은 응원 선물", "profile" => "내 정보",
         "checks" => "배달 전 확인", "consents" => "동의 관리", "leave" => "홍달 나가기", "theme" => "내 테마", "sticker" => "홍달 스티커", _ => "내 정보"
     };
 
@@ -338,7 +333,7 @@ else { <p class="sub">없는 메뉴예요. <a href="/me">내 정보로</a></p> }
                 if (file.Length > CheckService.MaxBytes) throw new InvalidOperationException("파일이 너무 커요(8MB까지).");
                 using var ms = new MemoryStream();
                 await file.CopyToAsync(ms);
-                await Checks.SubmitAsync(actor, kind, file.ContentType, ms.ToArray(), DateOnly.TryParse(f["Until"], out var until) ? until : null, f["Ins"], f["CrimOk"] == "true");
+                await Checks.SubmitAsync(actor, kind, file.ContentType, ms.ToArray(), DateOnly.TryParse(f["Until"], out var until) ? until : null, f["Ins"]);
                 message = $"{CheckService.Name(kind)} 서류를 보냈어요. 지사장이 확인하면 바로 「확인 끝」으로 바뀌고 알림이 가요.";
             }
             catch (InvalidOperationException e) { message = e.Message; error = true; }
@@ -349,7 +344,7 @@ else { <p class="sub">없는 메뉴예요. <a href="/me">내 정보로</a></p> }
         info = await S.MyInfoAsync(actor);
         if (Section == "profile") prof = await S.MyProfileAsync(actor);
         if (Section == "pay") week = await S.MyWeekAsync(actor);
-        if (Section == "settlements") settlements = await S.MySettlementsAsync(actor);
+        if (Section == "settlements") settlements = await S.MySettlementStatementsAsync(actor);
         if (Section == "gifts") { gifts = await S.MyGiftsAsync(actor); giftConsent = await S.HasConsentAsync(rid, ConsentKind.GiftReceive); }
     }
 

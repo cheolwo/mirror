@@ -71,6 +71,21 @@ builder.Services.AddSingleton(accountChecker);
 builder.Services.AddScoped<BranchServices>();
 builder.Services.AddScoped<RegionMap>();
 builder.Services.AddScoped<RiderApplyService>();  // 기사님 신청(12-05)
+var alertSettings = builder.Configuration.GetSection("Branch:ApplicationAlimtalk");
+var sens = alertSettings.Get<NaverSensAlimtalkSettings>();
+if (!demo && !builder.Environment.IsDevelopment()
+    && !builder.Configuration.GetValue<bool>("Branch:PublicOnly")
+    && builder.Configuration.GetValue<bool>("Branch:ApplyOpen")
+    && builder.Configuration.GetValue<bool>("Branch:LoginOpen")
+    && alertSettings.GetValue<bool>("Enabled") && sens is { IsReady: true })
+{
+    builder.Services.AddSingleton(sens);
+    builder.Services.AddHttpClient<IRiderApplicationAlimtalk, NaverSensRiderApplicationAlimtalk>(client => client.Timeout = TimeSpan.FromSeconds(15))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+        .RedactLoggedHeaders(_ => true);
+    builder.Services.AddScoped<RiderApplicationAlertDispatch>();
+    builder.Services.AddHostedService<Hongdal.Branch.Web.RiderApplicationAlertWorker>();
+}
 builder.Services.AddScoped<BossService>();     // 지사장 신청 · 명함과 스티커 보내기      // 지역 고르기(3D 지도) · 희망 신청
 if (demo) builder.Services.AddSingleton<IDiscordPoster, Hongdal.Branch.Web.NoDiscordPoster>();     // 시험 화면에서는 디스코드로 아무것도 안 보냄
 else builder.Services.AddHttpClient<IDiscordPoster, DiscordPoster>(c => c.Timeout = TimeSpan.FromSeconds(10));
@@ -179,14 +194,19 @@ static async Task SignIn(HttpContext http, AppUser user)
     await http.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
 }
 
+// 알림톡에서 신청 관리를 열다가 로그인한 대표·지사장은 신청 관리로 이어진다.
+static string AfterLogin(AppUser user, bool returnToApplicants) =>
+    returnToApplicants && user.Role is (Role.Owner or Role.Manager) ? "/applicants" : "/";
+
 // 실제 로그인: 아이디 + 지사장이 발급한 로그인 코드. 기사님은 지금 홍달 지사 소속일 때만 들어올 수 있다.
 app.MapPost("/account/login", async (HttpContext http, BranchServices svc, IFormCollection form) =>
 {
     if (!demo && !app.Configuration.GetValue<bool>("Branch:LoginOpen")) return Results.Redirect("/login");   // 12-06: 오픈 미정 — 로그인 막아 둠
     var user = await svc.CheckLoginAsync(form["login"], form["code"]);
-    if (user is null) return Results.Redirect("/login?e=1");
+    var returnToApplicants = form["returnUrl"] == "/applicants";
+    if (user is null) return Results.Redirect(returnToApplicants ? "/login?e=1&ReturnUrl=%2Fapplicants" : "/login?e=1");
     await SignIn(http, user);
-    return Results.Redirect("/");
+    return Results.Redirect(AfterLogin(user, returnToApplicants));
 });
 app.MapPost("/account/dev-login", async (HttpContext http, BranchDbContext db, BranchServices svc, IFormCollection form) =>
 {
@@ -195,7 +215,7 @@ app.MapPost("/account/dev-login", async (HttpContext http, BranchDbContext db, B
     var user = await db.Users.FirstOrDefaultAsync(u => u.Login == login);
     if (user is null || !await svc.StillAllowedAsync(user.Id)) return Results.Redirect("/login?e=2");
     await SignIn(http, user);
-    return Results.Redirect("/");
+    return Results.Redirect(AfterLogin(user, form["returnUrl"] == "/applicants"));
 });
 // 가입 서류 보기(지사장 · 대표만, 볼 때마다 감사 기록)
 app.MapGet("/manager/join/doc/{id:long}", async (HttpContext http, JoinService join, long id) =>

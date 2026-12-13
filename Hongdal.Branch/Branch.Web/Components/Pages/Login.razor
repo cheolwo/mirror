@@ -20,6 +20,7 @@
         @if (E == 2) { <p class="chip warn">소속이 끝난 계정이라 들어올 수 없어요.</p> }
         <form method="post" action="/account/login" class="form">
             <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@ApplicationReturn" />
             <label>아이디 <input name="login" autocomplete="username" placeholder="예: h1-001" required /></label>
             <label>로그인 코드 <input name="code" type="password" autocomplete="current-password" placeholder="8자리" required /></label>
             <button class="btn red wide">들어가기</button>
@@ -35,6 +36,7 @@
             @foreach (var u in users.Where(u => AsRole is null || u.Role == AsRole))
             {
                 <form method="post" action="/account/dev-login"><AntiforgeryToken />
+                    <input type="hidden" name="returnUrl" value="@ApplicationReturn" />
                     <input type="hidden" name="login" value="@u.Login" />
                     <button class="btn wide">@u.DisplayName <small>@RoleName(u.Role)</small></button>
                 </form>
@@ -45,6 +47,8 @@
 @code {
     [SupplyParameterFromQuery(Name = "e")] private int? E { get; set; }
     [SupplyParameterFromQuery(Name = "as")] private string? As { get; set; }
+    [SupplyParameterFromQuery(Name = "ReturnUrl")] private string? ReturnUrl { get; set; }
+    private string? ApplicationReturn => ReturnUrl == "/applicants" ? ReturnUrl : null;
     // 첫 화면의 입장별 문(?as=rider|manager|owner)에서 오면 그 입장 계정만 보여 줘요. 권한은 로그인 뒤 서버가 계정의 역할로 정해요.
     private Role? AsRole => As switch { "rider" => Role.Rider, "manager" => Role.Manager, "owner" => Role.Owner, _ => null };
     private string? AsName => AsRole switch { Role.Rider => "기사님", Role.Manager => "지사장", Role.Owner => "대표", _ => null };

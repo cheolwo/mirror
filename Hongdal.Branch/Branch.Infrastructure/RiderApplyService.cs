@@ -8,7 +8,7 @@ namespace Hongdal.Branch.Infrastructure;
 public sealed record ApplyForm(string? Name, string? Phone, string? Province, string? District, string? Band, string? Current,
     string[] Times, string? Vehicle, string? StartWhen, string? Note, bool Privacy);
 public sealed record ApplyView(long Id, ApplyStatus Status, string Name, string Phone, string Province, string? District, string Band, string Current,
-    string Times, string Vehicle, string StartWhen, string? Note, string? OwnerMemo, DateTime CreatedAtUtc);
+    string[] Times, string Vehicle, string StartWhen, string? Note, string? OwnerMemo, DateTime CreatedAtUtc, RiderApplicationAlertStatus? AlertStatus);
 
 public sealed class RiderApplyService(BranchDbContext db, FieldProtector protector, TimeProvider clock)
 {
@@ -32,24 +32,26 @@ public sealed class RiderApplyService(BranchDbContext db, FieldProtector protect
     {
         if (string.IsNullOrWhiteSpace(clientKey) || clientKey.Length > 64) return "다시 시도해 주세요.";
         if (!f.Privacy) return "개인정보 수집 · 이용에 동의해 주세요.";
-        var name = (f.Name ?? "").Trim(); var phone = Digits(f.Phone);
+        var name = (f.Name ?? "").Trim();
         if (name.Length is < 2 or > 30) return "이름을 적어 주세요.";
-        if (phone.Length is < 10 or > 11 || !phone.StartsWith("01")) return "휴대폰 번호를 확인해 주세요.";
+        var phone = MobileNumber(f.Phone);
+        if (phone is null) return "휴대폰 번호를 010으로 시작하는 11자리로 적어 주세요.";
         if (f.Province is null || !RegionMap.Provinces.ContainsKey(f.Province)) return "지역을 골라 주세요.";
         if (!RegionDistricts.IsValid(f.Province, f.District)) return "타고 싶은 구 · 시 · 군을 골라 주세요.";
         if (f.Band is null || !RegionMap.Bands.Contains(f.Band)) return "주 건수를 골라 주세요.";
         if (f.Current is null || !RegionMap.Currents.Contains(f.Current)) return "지금 배달을 골라 주세요.";
-        var times = f.Times.Where(RegionMap.TimeSlots.Contains).Distinct().ToArray();
-        if (times.Length == 0) return "주로 타는 때를 하나 이상 골라 주세요.";
+        var times = RiderAvailability.Normalize(f.Times);
         if (f.Vehicle is null || !Vehicles.Contains(f.Vehicle)) return "탈 것을 골라 주세요.";
         if (f.StartWhen is null || !Starts.Contains(f.StartWhen)) return "언제부터 타실지 골라 주세요.";
 
+        // SQLite 쓰기 트랜잭션 안에서 기존 신청을 확인한다. 같은 브라우저의 동시 제출도 최초 한 번만 알린다.
+        await using var transaction = await db.Database.BeginTransactionAsync();
         var a = await MineAsync(clientKey);
         if (a is not null && a.Status != ApplyStatus.New) return "이미 이야기 중이에요. 바꿀 것은 놀러오는 방에서 말해 주세요.";
         if (a is null)
         {
             if (await db.RiderApplications.CountAsync(x => x.CreatedAtUtc > NowUtc.AddDays(-1)) >= DailyCap) return "오늘 신청이 너무 많아요. 내일 다시 해 주세요.";
-            a = new RiderApplication { ClientKey = clientKey, CreatedAtUtc = NowUtc };
+            a = new RiderApplication { ClientKey = clientKey, CreatedAtUtc = NowUtc, Alert = new RiderApplicationAlert() };
             db.RiderApplications.Add(a);
         }
         a.NameProtected = P("apply.name", name); a.PhoneProtected = P("apply.phone", Pretty(phone)); a.PhoneLast4 = phone[^4..];
@@ -57,6 +59,7 @@ public sealed class RiderApplyService(BranchDbContext db, FieldProtector protect
         a.Times = string.Join(',', times); a.Vehicle = f.Vehicle; a.StartWhen = f.StartWhen; a.Note = Clip(f.Note, 300);
         a.PrivacyAgreedAtUtc = NowUtc; a.UpdatedAtUtc = NowUtc;
         await db.SaveChangesAsync();
+        await transaction.CommitAsync();
         return null;
     }
 
@@ -64,9 +67,11 @@ public sealed class RiderApplyService(BranchDbContext db, FieldProtector protect
     public async Task<List<ApplyView>> ListAsync(Actor actor)
     {
         var q = await Scope(actor);
+        if (actor.IsOwner) q = q.Include(a => a.Alert);
         return (await q.OrderBy(a => a.Status == ApplyStatus.Declined).ThenByDescending(a => a.Id).Take(300).ToListAsync())
             .Select(a => new ApplyView(a.Id, a.Status, U("apply.name", a.NameProtected), U("apply.phone", a.PhoneProtected), a.ProvinceCode, a.District,
-                a.WeeklyBand, a.Current, a.Times.Replace(",", " · "), a.Vehicle, a.StartWhen, a.Note, a.OwnerMemo, a.CreatedAtUtc))
+                a.WeeklyBand, a.Current, a.Times.Split(',', StringSplitOptions.RemoveEmptyEntries), a.Vehicle, a.StartWhen, a.Note, a.OwnerMemo, a.CreatedAtUtc,
+                actor.IsOwner ? a.Alert?.Status : null))
             .ToList();
     }
 
@@ -88,7 +93,13 @@ public sealed class RiderApplyService(BranchDbContext db, FieldProtector protect
         return db.RiderApplications.Where(a => a.ProvinceCode == "11" && a.District != null && districts.Contains(a.District));
     }
 
-    private static string Digits(string? s) => new((s ?? "").Where(char.IsDigit).ToArray());
-    private static string Pretty(string d) => d.Length == 11 ? $"{d[..3]}-{d[3..7]}-{d[7..]}" : d.Length == 10 ? $"{d[..3]}-{d[3..6]}-{d[6..]}" : d;
+    public static string? MobileNumber(string? input)
+    {
+        if (input is null || input.Any(c => !char.IsAsciiDigit(c) && c is not (' ' or '-'))) return null;
+        var digits = new string(input.Where(char.IsAsciiDigit).ToArray());
+        return digits.Length == 11 && digits.StartsWith("010", StringComparison.Ordinal) ? digits : null;
+    }
+
+    private static string Pretty(string digits) => $"{digits[..3]}-{digits[3..7]}-{digits[7..]}";
     private static string? Clip(string? s, int n) => string.IsNullOrWhiteSpace(s) ? null : (s.Trim().Length > n ? s.Trim()[..n] : s.Trim());
 }
