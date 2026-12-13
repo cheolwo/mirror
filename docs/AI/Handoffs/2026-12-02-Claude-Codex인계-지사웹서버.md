@@ -54,3 +54,22 @@
 - [공개 홈페이지](https://211.233.213.16.sslip.io/)에서 노란 시험 안내 띠, 카카오톡·디스코드 입장 버튼 각 1개, 「지사 웹 미리 눌러 보기」를 확인했다.
 - 시험 계정 8개를 브라우저에서 로그인했다. 대표는 `/admin` 및 `/owner`, 중랑지사장은 `/admin`, 기사 01~06은 각각 `/rider`에서 해당 화면을 확인했다. 로그아웃한 상태에서 `/join`은 `/login`으로 이동했다.
 - 서버 비밀번호를 출력하거나 파일에 기록하지 않았다. 비밀번호 없는 SSH와 `hongdal.kr` 연결은 사용자 승인 대기 상태다.
+
+## 2026-12-03 hongdal.kr 연결 (Claude)
+- 사용자가 가비아에서 hongdal.kr 구매(가비아 네임서버). A 레코드 @ · www · app → 211.233.213.16 (TTL 1800).
+- 사용자가 직접 `systemctl restart caddy` 실행 → https://hongdal.kr · https://www.hongdal.kr 200, Let's Encrypt 인증서(만료 2027-03-03, Caddy 자동 갱신).
+- 남은 것: app.hongdal.kr은 Caddyfile에 없음 → 소개 페이지(hongdal.kr)와 지사 웹 시험판(app.hongdal.kr) 나누기. 비밀번호 없는 SSH는 아직 미설정.
+- (14:45) 주소 나누기 끝. 앱 하나를 두 번 띄움(코드 수정 · 푸시 없음):
+  - `hongdal.service`(5000, `Branch:Demo=true`) → `app.hongdal.kr` · `211.233.213.16.sslip.io` = 지사 웹 시험판.
+  - 새 `hongdal-public.service`(5001) → `hongdal.kr` · `www` = 소개만. `EnvironmentFile=/etc/hongdal/secrets.env` 다음에 `/etc/hongdal/public.env`(URLS 5001 · `Branch__Demo=false` · `Branch__PublicOnly=true`). `PartOf=hongdal.service`라 `update.sh`의 `systemctl restart hongdal` 때 같이 재시작.
+  - Caddyfile 백업 `/etc/caddy/Caddyfile.before-split-20261203`. 확인: hongdal.kr 200(시험 띠 없음, /login → / 302), app.hongdal.kr · /login 200.
+  - 비밀번호 없는 SSH: 키 `claude-hongdal-web`(PC `edit-kit/private/ssh-hongdal-web/`, git · 클라우드 반출 금지)를 root `authorized_keys`에 사용자가 등록.
+- (21:59) 홈 문구 「배민 배달하다 심심할 때 놀러오는 곳」 → 「배달하다 심심할 때 놀러오는 곳」(사용자 요청). PC `Hongdal.Branch/Branch.Web/Components/Pages/Home.razor` 12행 고침(아직 커밋 · 푸시 안 함) + 서버 src에 같은 수정 후 직접 publish · 교체(`/root/hotpatch.sh`). **다음 푸시에 이 수정이 빠지면 서버 자동 갱신(git reset --hard) 때 옛 문구로 돌아감.**
+
+## 2026-12-13 Codex 운영 인계 확인
+
+- 가비아 네임서버에서 `hongdal.kr`, `www.hongdal.kr`, `app.hongdal.kr`이 NCP 공인 IP `211.233.213.16`으로 응답했다. 세 주소와 기존 `sslip.io`에 HTTPS 200, Caddy 응답과 신뢰되는 인증서를 확인했다. `http://hongdal.kr`은 HTTPS로 308 이동했고, 대표·시험판 도메인의 현재 인증서 만료일은 2027-03-03이다.
+- [공개 홈페이지](https://hongdal.kr/)에서 수정된 「배달하다 심심할 때 놀러오는 곳」 문구가 보인다. 모집과 일반 로그인은 「오픈 미정」이고, 비로그인 신청 관리는 첫 화면으로 이동한다. [시험판](https://app.hongdal.kr/)에서는 대표 시험 계정으로 로그인해 관리와 기사님 신청 화면을 열었다. 신청은 0건, 시험 로그인 확인 뒤 나갔다.
+- **점검 순서.** 가비아의 DNS 관리툴에서 A 레코드와 변경 이력 확인 → NCP VPC의 Server·Public IP에서 `hongdal-web` 확인 → 서버에서 Caddy, 공개용 `hongdal-public.service`, 시험용 `hongdal.service`, 갱신 타이머 상태와 배포 커밋 확인. 갱신 스크립트는 소스를 원격 판본으로 맞추고 서비스를 재시작하므로 조회에는 사용하지 않는다. [가비아 DNS](https://customer.gabia.com/faq/detail/2929/2932) · [NCP 서버](https://guide.ncloud-docs.com/docs/server-manage-vpc) · [NCP 공인 IP](https://guide.ncloud-docs.com/docs/server-publicip-vpc) · [배포 안내](../../../Hongdal.Branch/DEPLOY.md)
+- **인증과 남은 증거.** 가비아·NCP 콘솔은 로그인을 요구했다. 기존 SSH 키는 Windows 파일 권한으로 OpenSSH가 거부했고, 권한을 제한한 임시 사본을 만드는 진단은 자동 승인 검토에서 실행이 차단됐다. 서버 내부 서비스 상태와 실제 배포 커밋은 인증된 접속에서 확인한다.
+- **카카오톡 단건 시험.** 사용자가 팝빌을 거치지 않는 방향을 지정해 기사 신청 알림을 로컬에서 NCP SENS Biz Message로 연결했다. 가상 HTTP의 서명·접수·수신 결과 조회와 지사 웹 시험 106개가 통과했고 웹 빌드도 성공했다. NCP 사업자 계정, 등록된 카카오 비즈니스 채널, 승인 템플릿, 발송 권한을 확인한 뒤 지정 번호에 한 건만 시험한다. 실제 발송과 서버 반영은 아직 없다. [알림톡 운영 설정](../../../Hongdal.Branch/DEPLOY.md#2-1-새-기사-신청-대표-알림톡)
