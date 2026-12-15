@@ -12,6 +12,7 @@
 
 | 주제별 현재 판 | 맡는 범위와 현재 상태 | 이어받는 원문 |
 | --- | --- | --- |
+| [다섯 권역 지사장으로 시작하기 r2](east-five-regions-game-and-filming.plan.r2.md) | 중랑·동대문·광진·노원·구리의 게임 시안과 촬영 환경을 분리했다. 화면 검토 대기. | [범위와 동별 대조 r1](east-five-regions-game-and-filming.plan.r1.md) · [동부권 한 판](../perspectives/p01-delivery-platform-east-seoul.r321.md) · [세트와 지사](../delivery-branch-growth-play-loop.design.r257.md) · [라떼 한 잔](../first-latte-order-delivery-development-plan.r240.md) |
 | **역지사지 r2** | 각 역할 앱에서 같은 업무를 읽는 방식을 모바일 관찰에 활용한다. 첫 주문 복귀 카드에 표시할 내용은 `Asked`다. | [역할 앱 적용안](../warmth-perspective-taking-and-shared-light.direction.r269.md#역지사지-r2--기존-역할-앱에서-이어받는-업무) · [입장 카드와 자료 r2](stance-card-perspective-data.plan.r2.md) |
 | **관찰과 개입 r1** | 모든 역할에 적용하는 최상단 원칙. 관찰하거나 원하는 일에 개입하는 방식은 확정. 첫 진입 모드와 역할별 보상은 상세 기획에서 결정한다. | [참여 상위 기획 r328](../optional-observation-and-intervention.design.r328.md) · [개념 트리 r314](../hongdal-place-core-concepts.design.r314.md) |
 | **행정동 도시와 이웃 AI r1** | 행정동을 도시 단위로 두고 이웃 AI도 스스로 움직인다. 편하게 한 턴씩 보는 두 동의 첫 관계는 `Asked`다. | [현행 기획](dong-cities-and-neighboring-operators.plan.r1.md) · [턴 전·후 기준](../next-todo-fire-to-center-observation.design.r245.md) |
