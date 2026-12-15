@@ -71,13 +71,15 @@
 
 [절기별 디오라마 관찰 r2](Planning/시스템/PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION/topics/seasonal-diorama-observation.plan.r2.md) · 사가정시장의 대서·입동 첫 장면을 선택했다. [비교 시안과 검증](Handoffs/2026-11-24-Codex-사가정시장-절기비교-1차.md) · `BrowserPrototypeVerified / UnityDispatchPending`.
 
-## 지금 단계 — 지도 정밀화
+## 지금 단계 — 다섯 권역 경영과 지도 정밀화
 
-[사가정 URP와 전국 동 디오라마 r2](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/sagajeong-urp-dong-detail.plan.r2.md) · 항목별 출처 범례 확정. 사가정 Windows 격리 렌더링 비교 완료, 제품 적용 검토 대기. [S1 인계와 검증 명세](Handoffs/2026-11-24-Codex-인계-사가정-URP-S1-격리시험.md) · [실행 반환](Handoffs/2026-11-24-Codex-사가정-URP-S1-실행반환.md).
+[다섯 권역 지사장으로 시작하기 r2](Planning/시스템/PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION/topics/east-five-regions-game-and-filming.plan.r2.md) · PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION · [동부권 한 판](Planning/시스템/PLAN-SYSTEM-REGIONAL-OPERATOR-SIMULATION/perspectives/p01-delivery-platform-east-seoul.r321.md) 후속 · 첫 역할 지사장 확정 · `IsolatedPreview / VisualReviewPending / NotReadyToDispatch`.
 
 [전국 지도에서 한 골목까지 · 시안 r5](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r5.md) · PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES · [서울·구리 산책 r4](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r4.md)와 전국 정밀판 r13 후속 · [독립 Unity 시안과 검증](Handoffs/2026-12-16-Codex-전국-디오라마-r5-반환.md) · 사용자 평가 대기.
 
 [서울 전역 연결 산책 · 시안 r4](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r4.md) · PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES · [서울·구리 산책 r3](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r3.md) 후속 · [독립 Unity 시안 재생 확인](Handoffs/2026-12-16-Codex-서울구리-디오라마-r4-반환.md) · 사용자 평가 대기.
+
+[사가정 URP와 전국 동 디오라마 r2](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/sagajeong-urp-dong-detail.plan.r2.md) · 항목별 출처 범례 확정. 사가정 Windows 격리 렌더링 비교 완료, 제품 적용 검토 대기. [S1 인계와 검증 명세](Handoffs/2026-11-24-Codex-인계-사가정-URP-S1-격리시험.md) · [실행 반환](Handoffs/2026-11-24-Codex-사가정-URP-S1-실행반환.md).
 
 [사가정 건물 외형 r1](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/sagajeong-building-facades.proposal.r1.md) · URP 후속 검토. 정면·층별 창·옥상의 유형별 외형과 첫 비교 표본.
 
@@ -146,6 +148,12 @@
 | `PLAN-GAME-COMMON-PURPOSE`<!-- compatibility-id: PLAN-GAME-COMMON-PURPOSE-001 --> | [자율 음식 배달 첫 기준·세계 우선 r12](게임상위목적-오행순환과광복기-기획-2026-09-02.md) | `ApprovedPlanningBaseline / WorkAlignedWorldFirst / OptionalStoryParticipation / DistributionDetailsPending / ExactProfilesPending` | **배경 · 세계관 뿌리(오행 · 광복)** |
 | `PLAN-SYSTEM-PLANNING-IMPLEMENTATION-CHECKLIST` | [앱 제작 보완 순환 r11](Planning/시스템/PLAN-SYSTEM-PLANNING-IMPLEMENTATION-CHECKLIST/README.md) | `ConfirmedWorkflow / EvidenceBoundCandidates / InputReviewSeparated / EvidenceAxesSeparated` | **참고 · 기획-코드 대장** |
 | `PLAN-PLANNING-DECISION-READING`<!-- compatibility-id: PLAN-PLANNING-DECISION-READING-001 --> | [결정 원장 기획 시작점 안내](결정원장-기획시작점-읽기안내.md) | `ReadyForReview` | **참고 · 결정 원장 읽기** |
+
+## 기획 ID — 홍달 지사 사업
+
+| 기획 ID | 현재 판 · 정본 | 상태 |
+| --- | --- | --- |
+| `PLAN-OPERATIONS-HONGDAL-DELIVERY-BUSINESS` | [홍달 3단계 사업 전략 r7](Planning/운영/PLAN-OPERATIONS-HONGDAL-DELIVERY-BUSINESS/README.md) | 개설 전 10명 안팎 모집 · 기사님 자율 공동구매 시범안 |
 
 ## 기획 ID — Mirror 현실 운영 앱(별도 프로젝트 · 살뜰/Mirror 역할 앱)
 
