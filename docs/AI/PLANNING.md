@@ -75,6 +75,8 @@
 
 [사가정 URP와 전국 동 디오라마 r2](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/sagajeong-urp-dong-detail.plan.r2.md) · 항목별 출처 범례 확정. 사가정 Windows 격리 렌더링 비교 완료, 제품 적용 검토 대기. [S1 인계와 검증 명세](Handoffs/2026-11-24-Codex-인계-사가정-URP-S1-격리시험.md) · [실행 반환](Handoffs/2026-11-24-Codex-사가정-URP-S1-실행반환.md).
 
+[서울 전역 연결 산책 · 시안 r4](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r4.md) · PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES · [서울·구리 산책 r3](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r3.md) 후속 · [독립 Unity 시안 재생 확인](Handoffs/2026-12-16-Codex-서울구리-디오라마-r4-반환.md) · 사용자 평가 대기.
+
 [사가정 건물 외형 r1](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/sagajeong-building-facades.proposal.r1.md) · URP 후속 검토. 정면·층별 창·옥상의 유형별 외형과 첫 비교 표본.
 
 [동 단위 전투의 지휘 역할 r1](Planning/시스템/PLAN-SYSTEM-ADMIN-DONG-DIORAMA/dong-command-perspectives.research.r1.md) · 동 디오라마 2.0에서 같은 가상 사건을 분대장·중대장·대대장으로 보는 시안 연구. `ResearchDraft / NotReadyToDispatch`.
