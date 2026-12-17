@@ -2,6 +2,8 @@
 
 ## 동네 산책 · Unity 에디터 시안
 
+[전국 지도와 동네 산책 r5](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r5.md) · 2026-12-16~17. [실행과 검증](Handoffs/2026-12-16-Codex-전국-디오라마-r5-반환.md) · [이 PC의 검토판](D:/Hongdal-data/artifacts-local/diorama-nation-r5/읽기.md). 기존 3,254곳을 대조하고 새솔동과 빠졌던 경남 305곳을 보완했다. 3,559곳 전부 Unity 진입과 움직임을 확인했다. 273개 지도와 131,601칸을 대조하고 최종 설정에서 6,125구도와 자동 저장 2,941장을 검산했다. 직접 조작은 김해 회현동·면목7동·벌교읍 20장으로 따로 기록했다. 86곳의 첫 전경을 바꿨다. 20곳은 보도 구도가 없고 일부 동 경계와 건물·길 겹침이 남았다. 시각 검토 대기. 제품·게임·촬영·공유본은 유지했다.
+
 [서울 25구와 구리시 연결 산책 r4](Planning/시스템/PLAN-SYSTEM-STATION-AREA-DIORAMA-MODULES/public-dong-daily-life.preview.r4.md) · 2026-12-16. [실행과 검증](Handoffs/2026-12-16-Codex-서울구리-디오라마-r4-반환.md) · [이 PC의 검토판](D:/Hongdal-data/artifacts-local/diorama-seoul-r4/읽기.md). 서울 427동과 구리 8동을 연결했다. 435동의 진입·복귀, 8,195칸의 시선 위치와 8,717개 자동 재생 화면을 대조했다. 동 경계 수면과 표지 가림을 보완한 뒤 역 앞 2,418장이 원단 투영과 일치했다. Game 탭에서 역삼1동 칸·보도·강남역과 면목4동·수택2동 전환을 직접 확인했다. 연속 주행과 실제 지형 고도는 미적용이다. 사용자 검토 대기이며 본판·촬영판·지사장 게임과 공유 폴더는 그대로 뒀다.
 
 ## 12-01 여러 세션 종합 · 집중 방향 (2026-12-02)
