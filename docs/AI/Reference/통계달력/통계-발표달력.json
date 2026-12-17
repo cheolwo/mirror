@@ -1,0 +1,780 @@
+{
+ "schema": "hongdal-stat-calendar.v1",
+ "note": "정기 통계의 발표 주기와 날짜. 날짜는 공식 보도계획에서 읽은 것만 dated에 넣는다.",
+ "updated": "2026-12-10 17:54",
+ "calendars": {
+  "mods": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12 (2026년 12월 월간 보도계획)",
+  "bok": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775 (2026년 12월 공표일정 · 조사·물가 06:00 공표분의 ECOS 수록 08:00)",
+  "kosis": "https://kosis.kr/serviceInfo/openAPIGuide.do (KOSIS 공유서비스 — 통계목록 · 통계자료 · 주요지표, 인증키 필요)",
+  "dart": "https://dart.fss.or.kr/info/main.do?menu=410 (금융감독원 제출기한 · 원칙 90일/45일, 연결 최초 적용 등 예외)",
+  "sbiz": "https://www.mss.go.kr/site/smba/foffice/ex/statDB/StReportContentDetailView.do?gb=1&reSeq=2234 (중기부 11월분 게시 사례)",
+  "kma": "https://www.weather.go.kr/w/forecast/overall/mid-term/guide.do?no=1 (18시 중기예보) · https://www.weather.go.kr/w/weather/warning/status.do (특보)",
+  "news": "https://guide.wiseapp.co.kr/wiseapp/screen-help/wiseapp-rankings (민간 추정 방법)"
+ },
+ "regular": [
+  {
+   "id": "cpi",
+   "name": "소비자물가동향",
+   "org": "국가데이터처",
+   "cycle": "달마다",
+   "when": "다음 달 초 08:00(12월분은 12월 31일에 연간과 함께)",
+   "get": "보도자료 PDF + KOSIS · 2020=100 구계열과 2025=100 개편 계열의 기준을 함께 저장",
+   "calendar": "mods",
+   "stances": [
+    "orderer",
+    "store",
+    "cafe"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "식품 · 외식 · 프랜차이즈의 「주요 제품 가격변동추이」 · 매출원가율",
+    "ask": "외식 · 가공식품 물가가 오른 분기에 판매가 인상과 원가율은 어떻게 적혔나?"
+   }
+  },
+  {
+   "id": "jobs",
+   "name": "고용동향",
+   "org": "국가데이터처",
+   "cycle": "달마다",
+   "when": "다음 달 중순 수요일 08:00",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "worker",
+    "rider",
+    "hire",
+    "store"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "「직원 등의 현황」(직원 수 · 평균 급여) · 판관비의 급여",
+    "ask": "숙박음식 · 운수창고 취업자가 줄어든 때 그 업종 회사의 직원 수 · 인건비 비중은?"
+   }
+  },
+  {
+   "id": "industry",
+   "name": "산업활동동향(생산 · 소매판매 · 서비스업)",
+   "org": "국가데이터처",
+   "cycle": "달마다",
+   "when": "다음 달 말 08:00",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "store",
+    "cafe",
+    "orderer"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "유통 · 외식 · 소비재 회사의 매출 · 재고자산",
+    "ask": "소매판매 · 음식점업 생산이 꺾인 분기에 매출과 재고는 어떻게 움직였나?"
+   }
+  },
+  {
+   "id": "ppi",
+   "name": "생산자물가지수(잠정)",
+   "org": "한국은행",
+   "cycle": "달마다",
+   "when": "다음 달 20일쯤 06:00",
+   "get": "한국은행 ECOS OpenAPI",
+   "calendar": "bok",
+   "stances": [
+    "store",
+    "cafe"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "「주요 원재료」 표의 가격변동 · 매입액",
+    "ask": "농림수산품 · 공산품 생산자물가가 오른 뒤 원재료 매입 단가는 몇 달 뒤에 따라왔나?"
+   }
+  },
+  {
+   "id": "trade-price",
+   "name": "수출입물가지수 · 무역지수(잠정)",
+   "org": "한국은행",
+   "cycle": "달마다",
+   "when": "다음 달 중순 06:00",
+   "get": "ECOS OpenAPI",
+   "calendar": "bok",
+   "stances": [
+    "store",
+    "cafe"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "수입 원재료(원두 · 밀 · 유지 · 쇠고기) 비중이 큰 회사의 원재료 가격 · 환율 민감도 주석",
+    "ask": "수입물가가 오른 분기에 「환위험」 주석과 원가는 어떻게 달라졌나?"
+   }
+  },
+  {
+   "id": "ccsi",
+   "name": "소비자동향조사(소비자심리지수)",
+   "org": "한국은행",
+   "cycle": "달마다",
+   "when": "그달 하순 06:00",
+   "get": "ECOS OpenAPI",
+   "calendar": "bok",
+   "stances": [
+    "orderer",
+    "store",
+    "cafe"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "유통 · 외식 · 배달 관련 회사의 매출 추세 · 「사업의 내용」 속 경기 서술",
+    "ask": "소비자심리가 100 아래로 내려간 분기에 회사는 수요를 어떻게 적었나?"
+   }
+  },
+  {
+   "id": "bsi",
+   "name": "기업경기조사 · 경제심리지수(ESI)",
+   "org": "한국은행",
+   "cycle": "달마다",
+   "when": "그달 말 06:00",
+   "get": "ECOS OpenAPI",
+   "calendar": "bok",
+   "stances": [
+    "store",
+    "worker"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "업종별 매출 · 수주 전망 서술",
+    "ask": "비제조업 업황 전망이 나빠진 뒤 다음 분기 실적은?"
+   }
+  },
+  {
+   "id": "rates",
+   "name": "금융기관 가중평균금리",
+   "org": "한국은행",
+   "cycle": "달마다",
+   "when": "다음 달 말",
+   "get": "ECOS OpenAPI",
+   "calendar": "bok",
+   "stances": [
+    "store",
+    "orderer"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "차입금 · 이자비용(금융비용) · 이자보상배율",
+    "ask": "대출 금리가 오른 구간에 차입이 큰 회사의 이자비용은 몇 분기 뒤에 늘었나?"
+   }
+  },
+  {
+   "id": "population",
+   "name": "인구동향 · 국내인구이동통계",
+   "org": "국가데이터처",
+   "cycle": "달마다",
+   "when": "그달 하순 12:00",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "orderer",
+    "receiver"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "유아 · 실버 · 1인 가구 대상 제품 매출 구성",
+    "ask": "출생 · 혼인 · 이동 흐름과 제품별 매출 비중은 같은 쪽으로 움직였나?"
+   }
+  },
+  {
+   "id": "franchise",
+   "name": "프랜차이즈(가맹점)통계(잠정)",
+   "org": "국가데이터처",
+   "cycle": "해마다",
+   "when": "12월 하순 12:00",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "store",
+    "cafe",
+    "hire"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "가맹본부의 가맹점 수 · 점포당 매출 · 가맹 관련 서술",
+    "ask": "업종별 가맹점 수 · 종사자 · 매출 통계와 가맹본부 보고서의 점포 수는 같은 흐름인가?"
+   }
+  },
+  {
+   "id": "migrant",
+   "name": "이민자체류실태및고용조사",
+   "org": "국가데이터처",
+   "cycle": "해마다",
+   "when": "12월 하순 12:00",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "hire",
+    "worker"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "제조 · 외식 · 물류 회사의 인력 수급 서술",
+    "ask": "외국인 취업자가 많은 업종의 회사는 인력을 어떻게 적었나?"
+   }
+  },
+  {
+   "id": "newlyweds",
+   "name": "신혼부부통계",
+   "org": "국가데이터처",
+   "cycle": "해마다",
+   "when": "12월 중순 12:00",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "orderer"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "crop",
+   "name": "농작물 생산량조사(가을배추 · 무 · 콩 · 사과 · 배 등)",
+   "org": "국가데이터처",
+   "cycle": "철마다",
+   "when": "수확 뒤 한두 달",
+   "get": "보도자료 PDF + KOSIS · KAMIS(값)",
+   "calendar": "mods",
+   "stances": [
+    "store",
+    "orderer"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "식품 회사의 농산 원재료 가격변동",
+    "ask": "생산량이 줄어든 품목을 쓰는 회사의 원재료 단가는?"
+   }
+  },
+  {
+   "id": "grdp",
+   "name": "분기 실질 지역내총생산(잠정)",
+   "org": "국가데이터처",
+   "cycle": "분기마다",
+   "when": "분기 끝나고 석 달쯤 뒤 12:00",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "branch",
+    "store"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "gni",
+   "name": "분기 국민소득(잠정) · GDP(속보)",
+   "org": "한국은행",
+   "cycle": "분기마다",
+   "when": "속보는 분기 뒤 넷째 주, 잠정은 그 다음다음 달 초 08:00",
+   "get": "ECOS OpenAPI",
+   "calendar": "bok",
+   "stances": [
+    "orderer"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "corp-analysis",
+   "name": "분기 기업경영분석",
+   "org": "한국은행",
+   "cycle": "분기마다",
+   "when": "분기 끝나고 두 달 반쯤 뒤",
+   "get": "보도자료 + ECOS",
+   "calendar": "bok",
+   "stances": [
+    "store"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "매출액증가율 · 영업이익률 · 부채비율(업종 평균과 견주기)",
+    "ask": "이 회사의 영업이익률은 같은 업종 평균과 견주어 어느 쪽인가?"
+   }
+  },
+  {
+   "id": "online-shopping",
+   "name": "온라인쇼핑동향(음식서비스 거래액)",
+   "org": "국가데이터처",
+   "cycle": "달마다",
+   "when": "두 달 뒤 월초 · 12:00 사례",
+   "get": "보도자료 PDF + KOSIS",
+   "calendar": "mods",
+   "stances": [
+    "rider",
+    "branch",
+    "store",
+    "orderer"
+   ],
+   "verified": "2026-12-01 일정과 발표 원문 확인",
+   "report": {
+    "where": "배달 플랫폼 · 물류 · 포장재 회사의 매출",
+    "ask": "음식서비스 온라인 거래액이 늘어난 분기에 관련 회사 매출은 어떻게 움직였나?"
+   }
+  },
+  {
+   "id": "sbiz-bsi",
+   "name": "소상공인시장 경기동향(BSI)",
+   "org": "소상공인시장진흥공단",
+   "cycle": "달마다",
+   "when": "당월 말 공표 원칙 · 관측은 당월 말~다음 첫 영업일",
+   "get": "중기부 조사보고서 · 작성 지침 https://mods.go.kr/boardDownload.es?bid=12030&list_no=442869&seq=1#page=4",
+   "calendar": "sbiz",
+   "stances": [
+    "store",
+    "cafe"
+   ],
+   "verified": "공표 주기 확인 · 12월 확정일·시각 미공개",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "delivery-app",
+   "name": "배달앱 월간 이용자(민간 집계)",
+   "org": "와이즈앱 · 리테일 등 민간",
+   "cycle": "달마다",
+   "when": "민간 발표·보도 시 수시 확인 · 고정 시각 없음",
+   "get": "민간 표본 추정치 · 발표 원문 우선",
+   "calendar": "news",
+   "stances": [
+    "rider",
+    "branch"
+   ],
+   "verified": "정기 공식 발표일 없음",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "weather",
+   "name": "중기예보 · 특보",
+   "org": "기상청",
+   "cycle": "날마다",
+   "when": "중기예보 매일 18:00 · 특보 수시",
+   "get": "기상청 누리집 · 공공데이터포털 API",
+   "calendar": "kma",
+   "stances": [
+    "rider",
+    "store",
+    "receiver"
+   ],
+   "verified": "기상청 현행 안내 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "dart",
+   "name": "정기보고서(사업 · 반기 · 분기)",
+   "org": "금융감독원 DART",
+   "cycle": "분기마다",
+   "when": "사업보고서는 결산 뒤 90일 안(12월 결산 → 3월 말), 분기 · 반기는 45일 안(5 · 8 · 11월 중순)",
+   "get": "DART 접수 원문 또는 OpenDART · 실제 접수일과 제출기한을 구분",
+   "calendar": "dart",
+   "stances": [
+    "store"
+   ],
+   "verified": "규정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "money",
+   "name": "통화 및 유동성",
+   "org": "한국은행",
+   "cycle": "달마다",
+   "when": "12:00 · 월별 날짜 확인",
+   "get": "공식 보도자료 PDF 또는 통계표",
+   "calendar": "bok",
+   "stances": [
+    "store",
+    "cafe"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "population-projection",
+   "name": "장래인구추계",
+   "org": "국가데이터처",
+   "cycle": "작성 계획에 따름",
+   "when": "공표일 12:00",
+   "get": "공식 보도자료 PDF 또는 통계표",
+   "calendar": "mods",
+   "stances": [
+    "orderer",
+    "receiver",
+    "store"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "job-administration",
+   "name": "일자리행정통계",
+   "org": "국가데이터처",
+   "cycle": "해마다",
+   "when": "공표일 12:00",
+   "get": "공식 보도자료 PDF 또는 통계표",
+   "calendar": "mods",
+   "stances": [
+    "worker",
+    "rider",
+    "hire"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "single-households",
+   "name": "통계로 보는 1인가구",
+   "org": "국가데이터처",
+   "cycle": "해마다",
+   "when": "공표일 12:00",
+   "get": "공식 보도자료 PDF 또는 통계표",
+   "calendar": "mods",
+   "stances": [
+    "orderer",
+    "receiver",
+    "store"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "transport-industry",
+   "name": "운수업조사 · 물류산업통계",
+   "org": "국가데이터처",
+   "cycle": "해마다",
+   "when": "공표일 12:00",
+   "get": "공식 보도자료 PDF 또는 통계표",
+   "calendar": "mods",
+   "stances": [
+    "rider",
+    "branch",
+    "hire"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "owner-debt",
+   "name": "일자리행정통계 개인사업자 부채",
+   "org": "국가데이터처",
+   "cycle": "해마다",
+   "when": "공표일 12:00",
+   "get": "공식 보도자료 PDF 또는 통계표",
+   "calendar": "mods",
+   "stances": [
+    "store",
+    "cafe",
+    "branch"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  },
+  {
+   "id": "economic-census",
+   "name": "경제총조사",
+   "org": "국가데이터처",
+   "cycle": "5년 주기",
+   "when": "공표일 12:00",
+   "get": "공식 보도자료 PDF 또는 통계표",
+   "calendar": "mods",
+   "stances": [
+    "store",
+    "cafe",
+    "hire",
+    "branch"
+   ],
+   "verified": "2026-12 일정 확인",
+   "report": {
+    "where": "",
+    "ask": ""
+   }
+  }
+ ],
+ "dated": [
+  {
+   "date": "2026-12-01",
+   "time": "12:00",
+   "id": "online-shopping",
+   "name": "2026년 10월 온라인쇼핑동향",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12",
+   "releaseUrl": "https://www.korea.kr/archive/expDocView.do?docId=41989"
+  },
+  {
+   "date": "2026-12-02",
+   "time": "08:00",
+   "id": "cpi",
+   "name": "2026년 11월 소비자물가동향",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12",
+   "releaseUrl": "https://mods.go.kr/board.es?act=view&bid=213&list_no=448189&mid=a10301040200"
+  },
+  {
+   "date": "2026-12-09",
+   "time": "08:00",
+   "id": "gni",
+   "name": "2026년 3/4분기 국민소득(잠정)",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775",
+   "releaseUrl": "https://www.bok.or.kr/portal/bbs/B0000501/view.do?menuNo=201264&nttId=11067596"
+  },
+  {
+   "date": "2026-12-10",
+   "time": "12:00",
+   "id": "population-projection",
+   "name": "장래인구추계: 2025~2075년",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12",
+   "releaseUrl": "https://mods.go.kr/board.es?mid=a10301010000&bid=207&act=view&list_no=448251"
+  },
+  {
+   "date": "2026-12-11",
+   "time": "12:00",
+   "id": "job-administration",
+   "name": "2025년 일자리행정통계 결과",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-14",
+   "time": "12:00",
+   "id": "newlyweds",
+   "name": "2025년 신혼부부통계",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-15",
+   "time": "06:00",
+   "id": "trade-price",
+   "name": "2026년 11월 수출입물가지수 및 무역지수(잠정)",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775",
+   "ecosAvailableAt": "08:00"
+  },
+  {
+   "date": "2026-12-15",
+   "time": "12:00",
+   "id": "single-households",
+   "name": "2026 통계로 보는 1인가구",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-15",
+   "time": "12:00",
+   "id": "money",
+   "name": "2026년 10월 통화 및 유동성",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775"
+  },
+  {
+   "date": "2026-12-16",
+   "time": "08:00",
+   "id": "jobs",
+   "name": "2026년 11월 고용동향",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-16",
+   "time": "12:00",
+   "id": "corp-analysis",
+   "name": "2026년 3/4분기 기업경영분석",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775"
+  },
+  {
+   "date": "2026-12-18",
+   "time": "12:00",
+   "id": "cpi",
+   "name": "2025년 기준 소비자물가지수 개편결과",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-21",
+   "time": "12:00",
+   "id": "migrant",
+   "name": "2026년 이민자체류실태및고용조사 결과",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-22",
+   "time": "06:00",
+   "id": "ppi",
+   "name": "2026년 11월 생산자물가지수(잠정)",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775",
+   "ecosAvailableAt": "08:00"
+  },
+  {
+   "date": "2026-12-22",
+   "time": "12:00",
+   "id": "transport-industry",
+   "name": "2025년 운수업조사 결과(잠정)[물류산업통계 포함]",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-23",
+   "time": "12:00",
+   "id": "population",
+   "name": "2026년 10월 인구동향",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-23",
+   "time": "12:00",
+   "id": "population",
+   "name": "2026년 11월 국내인구이동통계",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-23",
+   "time": "12:00",
+   "id": "crop",
+   "name": "2026년 가을배추 · 무, 콩, 사과, 배 생산량조사 결과",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-24",
+   "time": "06:00",
+   "id": "ccsi",
+   "name": "2026년 12월 소비자동향조사 결과",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775",
+   "ecosAvailableAt": "08:00"
+  },
+  {
+   "date": "2026-12-24",
+   "time": "12:00",
+   "id": "owner-debt",
+   "name": "2024년 일자리행정통계 개인사업자 부채(잠정)",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-24",
+   "time": "12:00",
+   "id": "franchise",
+   "name": "2025년 프랜차이즈(가맹점)통계 결과(잠정)",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-28",
+   "time": "12:00",
+   "id": "economic-census",
+   "name": "2025년 기준 경제총조사 결과(잠정)",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-29",
+   "time": "06:00",
+   "id": "bsi",
+   "name": "2026년 12월 기업경기조사 결과 및 경제심리지수(ESI)",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775",
+   "ecosAvailableAt": "08:00"
+  },
+  {
+   "date": "2026-12-29",
+   "time": "12:00",
+   "id": "rates",
+   "name": "2026년 11월 금융기관 가중평균금리",
+   "org": "한국은행",
+   "src": "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2026-12&menuNo=200775"
+  },
+  {
+   "date": "2026-12-29",
+   "time": "12:00",
+   "id": "grdp",
+   "name": "2026년 3/4분기 실질 지역내총생산(잠정) (→ 12-30로 바뀜)",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12",
+   "status": "rescheduled",
+   "rescheduledTo": "2026-12-30"
+  },
+  {
+   "date": "2026-12-30",
+   "time": "08:00",
+   "id": "industry",
+   "name": "2026년 11월 산업활동동향",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-30",
+   "time": "12:00",
+   "id": "grdp",
+   "name": "2026년 3/4분기 실질 지역내총생산(잠정)",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  },
+  {
+   "date": "2026-12-31",
+   "time": "08:00",
+   "id": "cpi",
+   "name": "2026년 12월 및 연간 소비자물가동향",
+   "org": "국가데이터처",
+   "src": "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=12"
+  }
+ ],
+ "monthChecks": {
+  "2027-01": {
+   "checkedAtKst": "2026-12-10",
+   "status": "official_dates_not_yet_listed",
+   "nextCheckDateKst": "2026-12-25",
+   "detail": "국가데이터처의 1월 선택은 2026년 1월 표를 반환하고 한국은행 2027년 1월 화면에 2027년 1월 공표 행이 없습니다.",
+   "sources": [
+    "https://mods.go.kr/newsPln.es?mid=a10305000000&oa_mm=1",
+    "https://www.bok.or.kr/portal/stats/statsPublictSchdul/listCldr.do?date=2027-01&menuNo=200775"
+   ]
+  }
+ }
+}
